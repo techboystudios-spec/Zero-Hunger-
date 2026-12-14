@@ -23,6 +23,7 @@ int main(int argc, char** argv) {
     ZeroHungerApp app;
     // CORS headers are added in jsonRes()/auth helpers; no global after_handle in this Crow version.
     zh::registerAuthRoutes(app, ctx);
+    zh::registerPublicRoutes(app, ctx);
     zh::registerAdminRoutes(app, ctx);
     zh::registerDonorRoutes(app, ctx);
     zh::registerReceiverRoutes(app, ctx);

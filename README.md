@@ -1,27 +1,38 @@
-# 🌱 Zero Hunger
+# Zero Hunger
 
-A university **Data Structures & Algorithms** project: a working food-rescue web app with a **C++17 REST backend**, **Supabase** persistence/auth/RLS, a **vanilla HTML/CSS/JS frontend**, three role portals, and an **interactive DSA Lab**.
+A complete, unified food-rescue platform built as a university Data Structures & Algorithms project.
 
-> Every algorithm runs in C++. The browser only sends input and displays the result — no JavaScript implementation replaces the C++ code.
+**One website. One URL. Three role dashboards inside the same application.**
+
+- Public homepage: `/index.html`
+- Authenticated workspace: `/app.html#/donor/overview`, `#/receiver/overview`, `#/admin/overview`
+- DSA Lab: `/dsa-lab.html`
+- Google OAuth callback: `/auth-callback.html`
+- Password reset: `/reset-password.html`
+
+The browser is a clean, responsive frontend. **All business rules, role checks and data structures run in the C++17 backend.** Supabase provides PostgreSQL, Auth, Storage and Row Level Security. Without Supabase credentials the backend starts in a clearly labelled **Demo Mode** using fictional in-memory data.
+
+> No real NGO partnership is claimed. All sample people, businesses and organisations are fictional.
 
 ---
 
-## Table of Contents
+## Contents
 
 1. [What the project does](#what-the-project-does)
 2. [Tech stack](#tech-stack)
 3. [Project structure](#project-structure)
-4. [Quick start (demo mode, no Supabase)](#quick-start-demo-mode-no-supabase)
-5. [Running with Supabase (real persistence)](#running-with-supabase-real-persistence)
+4. [Quick start — demo mode](#quick-start--demo-mode)
+5. [Supabase setup](#supabase-setup)
 6. [Demo accounts](#demo-accounts)
-7. [Portals and features](#portals-and-features)
-8. [DSA Lab](#dsa-lab)
-9. [API endpoints](#api-endpoints)
-10. [Data structures & complexity](#data-structures--complexity)
-11. [Tests](#tests)
-12. [Deploying to Vercel (important note)](#deploying-to-vercel-important-note)
-13. [Troubleshooting](#troubleshooting)
-14. [Academic integrity note](#academic-integrity-note)
+7. [Application features](#application-features)
+8. [Authentication](#authentication)
+9. [DSA used in real features](#dsa-used-in-real-features)
+10. [DSA Lab](#dsa-lab)
+11. [API endpoints](#api-endpoints)
+12. [Tests](#tests)
+13. [Deployment](#deployment)
+14. [Troubleshooting](#troubleshooting)
+15. [Academic integrity](#academic-integrity)
 
 ---
 
@@ -29,11 +40,11 @@ A university **Data Structures & Algorithms** project: a working food-rescue web
 
 Zero Hunger connects three roles:
 
-- **Donors** (restaurants, bakeries, grocery stores, households) post surplus food with a quantity, category, location and safe-collection deadline.
-- **Receivers** (community kitchens, charities) browse available food, get **algorithmically ranked recommendations**, submit requests, and confirm collections.
-- **Admins** verify users, monitor all donations and requests, and review the activity log.
+- **Donors** — restaurants, hotels, bakeries, grocery stores and households publish surplus food with quantity, condition, expiry, pickup details and an optional photo.
+- **Receivers** — community kitchens and individuals browse available food, filter it, request a quantity and confirm collection.
+- **Admins** — verify or suspend users and monitor donations, requests, reports and activity logs.
 
-All actions go through the C++ backend. Data is stored in Supabase PostgreSQL with Row Level Security when configured; otherwise the app runs in a clearly-marked **demo mode** with fictional in-memory data.
+Visitors can see a **sanitized read-only preview** of available food on the homepage. Pickup addresses, donor contact details and receiver information are never exposed there.
 
 ---
 
@@ -41,159 +52,107 @@ All actions go through the C++ backend. Data is stored in Supabase PostgreSQL wi
 
 | Layer | Technology |
 |---|---|
-| Backend | C++17, [Crow](https://crowcpp.org/) (single-header), libcurl, nlohmann/json, OpenSSL |
-| Database / Auth | Supabase (PostgreSQL, Auth, Storage, RLS, RPC functions) |
-| Frontend | Plain HTML, CSS, JavaScript (no framework, no Node.js build step) |
-| Build | CMake + Ninja (or any CMake generator) |
-| DSA | Custom C++ implementations of linked list, queue, priority queue, hash table, sorting, searching, graph, stack |
+| Backend | C++17, Crow 1.3.5 single header, libcurl, nlohmann/json, OpenSSL |
+| Database / Auth | Supabase PostgreSQL, GoTrue Auth, Storage, RLS, RPC functions |
+| Frontend | Vanilla HTML, CSS and JavaScript — no framework or Node build step |
+| Build | CMake + Ninja |
+| DSA | Custom C++ headers: linked list, queue, stack, hash table, searching, sorting, plus existing priority queue and graph demos |
 
-All dependencies are free and open source. **No paid APIs or proprietary services** are used.
+Free and open-source tools only. No secrets are stored in source code.
 
 ---
 
 ## Project structure
 
-```
+```text
 Zero hunger/
 ├─ backend/
-│  ├─ algorithms/        # Custom C++ DSA implementations
-│  │  ├─ LinkedList.h
-│  │  ├─ Queue.h
-│  │  ├─ PriorityQueue.h
-│  │  ├─ HashTable.h
-│  │  ├─ Sorting.h
-│  │  ├─ Searching.h
-│  │  ├─ Graph.h
-│  │  └─ Stack.h
+│  ├─ algorithms/        # C++ DSA headers
 │  ├─ config/            # .env loader
-│  ├─ controllers/       # Auth routes, shared AppContext
-│  ├─ middleware/        # JWT auth, CORS
-│  ├─ routes/            # Route registration + all API handlers
-│  ├─ services/          # Supabase REST, Auth, Donations, Matching, DemoStore
-│  ├─ main.cpp
-│  └─ CMakeLists.txt
+│  ├─ controllers/       # Auth routes and AppContext
+│  ├─ middleware/        # JWT verification and CORS
+│  ├─ routes/            # REST route registration
+│  ├─ services/          # Supabase, Auth, Donation, Matching, DemoStore
+│  └─ main.cpp
 ├─ frontend/
-│  ├─ index.html         # Landing page + sign in / register
-│  ├─ dsa-lab.html       # Interactive DSA Lab
-│  ├─ css/style.css
-│  ├─ js/api.js          # API client (fetch wrapper, token handling)
-│  ├─ js/common.js       # UI helpers
-│  ├─ admin/index.html
-│  ├─ donor/index.html
-│  └─ receiver/index.html
+│  ├─ index.html         # Public homepage
+│  ├─ app.html           # One authenticated workspace; hash routes for all roles
+│  ├─ auth-callback.html # Supabase Google OAuth redirect target
+│  ├─ reset-password.html
+│  ├─ dsa-lab.html
+│  ├─ assets/            # Optimised, licensed imagery
+│  ├─ css/style.css      # Unified design system
+│  └─ js/                # config, api, common, auth, home, app
 ├─ database/
-│  ├─ schema.sql         # Tables, enums, triggers, RPC functions
-│  ├─ rls_policies.sql   # Row Level Security policies
-│  └─ seed.sql           # Fictional sample data
+│  ├─ schema.sql
+│  ├─ rls_policies.sql
+│  └─ seed.sql
+├─ docs/
+│  ├─ SUPABASE_SETUP.md
+│  └─ DEPLOYMENT.md
 ├─ tests/
-│  ├─ dsa_tests.cpp      # 38 C++ unit tests for the DSA layer
-│  └─ api_smoke_test.ps1 # 53 live API endpoint checks (PowerShell)
-├─ .env.example          # Configuration template (placeholders only)
-├─ .gitignore            # Ignores .env, build artifacts, binaries
-└─ CMakeLists.txt        # Top-level build
+│  ├─ dsa_tests.cpp
+│  └─ api_smoke_test.ps1
+├─ vercel.json
+├─ .env.example
+├─ .gitignore
+└─ CMakeLists.txt
 ```
+
+Old `frontend/donor/`, `frontend/receiver/` and `frontend/admin/` URLs remain only as harmless redirects into `/app.html`. There are no separate portals or separate deployments.
 
 ---
 
-## Quick start (demo mode, no Supabase)
+## Quick start — demo mode
 
-**Demo mode** runs the full API with fictional in-memory data. Nothing is persisted; data resets when the server restarts. This is the fastest way to explore the project.
+Demo mode needs **no Supabase account**. It exercises the full UI and API with fictional in-memory data that resets when the server restarts.
 
-### 1. Requirements
+### Requirements
 
-- **MSYS2 UCRT64** on Windows (or a Linux/macOS environment) with:
-  - g++ / clang++ with C++17 support
-  - CMake ≥ 3.16 and Ninja
-  - `mingw-w64-ucrt-x86_64-curl`, `mingw-w64-ucrt-x86_64-openssl`,
-    `mingw-w64-ucrt-x86_64-nlohmann-json`, `mingw-w64-ucrt-x86_64-asio`
-  - `crow_all.h` (v1.3.5 single header) in the compiler include path
-
-On MSYS2 UCRT64 you can install the packages with:
+- MSYS2 UCRT64 on Windows (or Linux/macOS) with g++ C++17, CMake ≥ 3.16, Ninja, libcurl, OpenSSL, nlohmann/json, Asio and Crow `crow_all.h` v1.3.5.
 
 ```bash
 pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-{cmake,ninja,gcc,curl,openssl,nlohmann-json,asio}
 ```
 
-Download the Crow single header from the
-[Crow releases page](https://github.com/CrowCpp/Crow/releases) and place
-`crow_all.h` in `D:/MYSYS UCRT64/ucrt64/include/` (adjust for your install path).
+Place `crow_all.h` in `D:/MYSYS UCRT64/ucrt64/include/`.
 
-### 2. Build
-
-In PowerShell:
+### Build and run
 
 ```powershell
 $env:Path = "D:\MYSYS UCRT64\ucrt64\bin;D:\MYSYS UCRT64\usr\bin;" + $env:Path
 Set-Location "C:\Users\User\Desktop\Zero hunger"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target all
-```
-
-This produces two executables in `build/`:
-
-- `zero_hunger_server.exe` — the REST API
-- `dsa_tests.exe` — the DSA unit tests
-
-### 3. Start the backend
-
-```powershell
 .\build\zero_hunger_server.exe
 ```
 
-You should see:
+The API listens on `http://localhost:8080`.
 
-```
-Zero Hunger C++ API starting...
-[INFO] Supabase not configured -> DEMO MODE (fictional sample data, no persistence).
-Listening on http://localhost:8080
-```
-
-### 4. Serve the frontend
-
-The frontend is static; use any static file server. For example, with Python:
+Serve the static frontend in another terminal:
 
 ```powershell
-python -m http.server 5500 --directory frontend
+D:\MYSYS UCRT64\ucrt64\bin\python.exe -m http.server 5500 --directory frontend
 ```
 
-Then open **http://localhost:5500** in your browser.
-
-> Keep the C++ backend running in another terminal — the frontend calls it at `http://localhost:8080`.
+Open `http://localhost:5500?api=http://localhost:8080` so the split-origin frontend can reach the API. You can also set `<meta name="zh-api-base" content="http://localhost:8080">` in the pages, or use `window.ZH_API_BASE`. For production, leave it empty and use the same-origin proxy described in [Deployment](#deployment).
 
 ---
 
-## Running with Supabase (real persistence)
+## Supabase setup
 
-1. Create a free project at [supabase.com](https://supabase.com/).
-2. In the Supabase SQL editor, run these files **in order**:
-   1. `database/schema.sql`
-   2. `database/rls_policies.sql`
-   3. `database/seed.sql` (optional; fictional sample data)
-3. Copy `.env.example` to `.env` and fill in:
-   - `SUPABASE_URL` — e.g. `https://abcdefgh.supabase.co`
-   - `SUPABASE_ANON_KEY` — the publishable/anon key
-   - `SUPABASE_SERVICE_ROLE_KEY` — backend-only, never put this in the browser
-   - `SUPABASE_JWT_SECRET` — backend-only, for token verification
-   - `FRONTEND_ORIGIN` — the URL your frontend is served from
-4. Rebuild and start the backend. It will log:
-   ```
-   [INFO] Supabase configured -> connected to https://...
-   ```
+See **[docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)** for the exact SQL order, environment variables, Google OAuth redirect URLs, Storage bucket policies and a configuration checklist.
 
-Security notes:
+Short version:
 
-- `.env` is git-ignored. Only `.env.example` (with placeholders) belongs in Git.
-- The service-role key and JWT secret must **never** be exposed to frontend code.
-- RLS policies in `database/rls_policies.sql` enforce role-based access in the database itself.
+1. Create a Supabase project.
+2. Run `database/schema.sql`, then `database/rls_policies.sql`, then optional `database/seed.sql`.
+3. Copy `.env.example` to `.env` and fill in the Supabase URL, anon/publishable key, service-role key and JWT secret.
+4. Set `APP_URL` to the public frontend URL.
+5. Enable Google in Supabase Auth and add `<APP_URL>/auth-callback.html` as a redirect URL.
+6. Rebuild and start the C++ backend.
 
-JWT validation uses **local HS256 signature verification** with `SUPABASE_JWT_SECRET`
-(`backend/middleware/JwtVerifier.h`) — forged or expired tokens are rejected
-before any database call. If no secret is configured, it falls back to calling
-Supabase's `/auth/v1/user` endpoint, where Supabase validates the token.
-
-Photo uploads (`POST /api/upload`) go to the Supabase Storage bucket
-`donation-photos`; create that bucket in your Supabase Storage settings and allow
-authenticated donors to insert objects there.
+Never put the service-role key, JWT secret or OAuth client secret in frontend files.
 
 ---
 
@@ -205,42 +164,69 @@ authenticated donors to insert objects there.
 | Donor | `donor1@zerohunger.demo` | `demo123` |
 | Receiver | `receiver1@zerohunger.demo` | `demo123` |
 
-Additional demo donors (`donor2`–`donor6`) and receivers (`receiver2`–`receiver6`) use `demo123`.
-
-> Public registration creates donor/receiver accounts only. Admin accounts are never publicly registrable.
+Additional demo donors and receivers use `demo123`. Public registration allows **donor and receiver only** — admin is never a public option.
 
 ---
 
-## Portals and features
+## Application features
 
-### Landing page (`frontend/index.html`)
-- Hero section and feature overview
-- Sign in and register forms
-- Links to all three portals and the DSA Lab
-- Demo-account quick reference
+### Public homepage
 
-### Donor portal (`frontend/donor/index.html`)
-- Dashboard: total donations, active listings, pending/approved requests, quantity distributed
-- Post surplus food (with mandatory food-safety confirmation)
-- View/edit/delete own donations
-- Approve or reject incoming receiver requests
+Clean white navbar, off-white canvas, circular hero image, decorative shapes, donor/receiver CTAs, categories, three-step how-it-works, real impact statistics, sanitized available-food preview, food-waste benefits, prominent Sign In and Get Started actions, and a configured footer.
 
-### Receiver portal (`frontend/receiver/index.html`)
-- Dashboard: available donations, submitted/approved/rejected requests, collections, food received
-- Browse all available food
-- Filter by category, city and quantity → ranked recommendations
-- Submit requests and confirm collections
+### Donor workspace
 
-### Admin portal (`frontend/admin/index.html`)
-- Platform-wide statistics
-- View donors, receivers, donations, requests and the activity log
-- Verify/unverify users
+Overview, Create New Donation, My Donations, Donation Status, Receiver Requests, Donation History and Profile Settings.
 
-### DSA Lab (`frontend/dsa-lab.html`)
-- Sidebar menu of 10 algorithms
-- Input form per operation
-- Calls the live C++ endpoints
-- Displays output, step-by-step explanation, time/space complexity and input sent
+The donation form includes food name, category, quantity, unit, condition, description, preparation date, expiry, pickup address, pickup time, photo, allergens, storage requirements, instructions, vegetarian flag and mandatory food-safety confirmation. Donors can edit, cancel and delete eligible listings and approve or reject requests.
+
+### Receiver workspace
+
+Overview, Browse Available Food, My Requests, Approved Requests, Collection History and Profile Settings.
+
+Browse supports search, category, city, minimum quantity and expiry filters. Requests are limited to the available quantity; pending requests can be cancelled and approved requests can be confirmed as collected.
+
+### Admin workspace
+
+Overview, User Management, Donor Management, Receiver Management, Donation Management, Request Management, Reports, Activity Logs and Disputes. Verification and suspension actions are enforced on the server and in RLS.
+
+### DSA Lab
+
+A redesigned page that calls the live C++ endpoints and shows output, steps and complexity for each algorithm.
+
+---
+
+## Authentication
+
+- Email/password sign in and registration.
+- Real Supabase Google OAuth path with a dedicated callback page.
+- Forgot-password request and password reset pages.
+- Password visibility toggles.
+- Client-side validation plus server-side validation.
+- Role is always re-fetched from `/api/auth/me`; `localStorage` is only a convenience cache, never the authority.
+- Profile role changes are impossible from the browser. Registration rejects `admin`.
+
+Google sign-in, password recovery and live persistence require real Supabase credentials. Until then the app clearly reports demo mode; it does not pretend those flows are live.
+
+---
+
+## DSA used in real features
+
+The project deliberately uses beginner-friendly structures that are easy to explain in a presentation:
+
+| Structure / algorithm | Real use in the application | Complexity |
+|---|---|---|
+| Linked List | Recent activity feed in dashboards | Traversal O(n) |
+| Queue | Pending-request review order (first come, first served) | Enqueue/dequeue O(1) |
+| Hash Table | Category counts and fast lookup/index of records | Average O(1) |
+| Linear Search | Searching donation names, categories and cities | O(n) |
+| Binary Search | Finding a record in an already sorted small list | O(log n) |
+| Bubble Sort / Insertion Sort | Small expiry watchlists and short ranked lists | O(n²) |
+| Stack | Recent admin actions / undo demonstration | Push/pop O(1) |
+
+`GET /api/app-insights` computes these from real donation and request records and shows the result in the dashboards. The DSA Lab also demonstrates the existing priority queue and graph headers, but they are not required for core donor/receiver/admin workflows.
+
+Recommendation scoring remains the existing C++ logic: category 30%, location 25%, expiry urgency 25%, quantity 20%; expired/unavailable donations score zero.
 
 ---
 
@@ -254,7 +240,7 @@ Additional demo donors (`donor2`–`donor6`) and receivers (`receiver2`–`recei
 | Hash Table | `/api/dsa/hash-table` | insert, search, delete, display |
 | Sorting | `/api/dsa/sorting` | merge / quick / insertion |
 | Searching | `/api/dsa/searching` | linear / binary |
-| Graph | `/api/dsa/graph` | BFS, DFS, Dijkstra, adjacency list |
+| Graph | `/api/dsa/graph` | BFS, DFS, Dijkstra, display |
 | Stack | `/api/dsa/stack` | push, pop, peek, display |
 
 Every response includes `output`, `steps`, `time_complexity` and `space_complexity`.
@@ -264,114 +250,74 @@ Every response includes `output`, `steps`, `time_complexity` and `space_complexi
 ## API endpoints
 
 ### Public
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | Health check |
-| GET | `/api/config` | Mode/configuration info |
+| GET | `/api/config` | Mode, configuration and social links |
+| GET | `/api/public/stats` | Real platform statistics |
+| GET | `/api/public/donations` | Sanitized available-food preview |
 | POST | `/api/auth/register` | Register donor/receiver |
-| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/login` | Email/password sign in |
 | POST | `/api/auth/logout` | Sign out |
 | POST | `/api/auth/refresh` | Refresh token |
-| GET | `/api/auth/me` | Current user |
+| GET / POST | `/api/auth/google` | Google OAuth URL |
+| POST | `/api/auth/callback` | Verify OAuth token and resolve role |
+| POST | `/api/auth/forgot-password` | Send reset link |
+| POST | `/api/auth/reset-password` | Set a new password |
+| GET | `/api/auth/me` | Current verified profile |
 
-### Donor (Bearer token, role `donor`)
+### Authenticated
+
 | Method | Path | Purpose |
 |---|---|---|
+| PUT | `/api/profile` | Update safe profile fields |
+| GET | `/api/app-insights` | Real-data DSA insights |
 | GET | `/api/donor/dashboard` | Donor statistics |
 | GET | `/api/donations/my` | Own donations |
 | POST | `/api/donations` | Create donation |
-| POST | `/api/upload` | Upload food photo to Supabase Storage |
-| PUT | `/api/donations/{id}` | Update donation |
-| DELETE | `/api/donations/{id}` | Delete donation |
-| GET | `/api/donations/{id}/requests` | Requests for own donation |
-| PUT | `/api/requests/{id}/approve` | Approve request |
-| PUT | `/api/requests/{id}/reject` | Reject request |
-
-### Receiver (Bearer token, role `receiver`)
-| Method | Path | Purpose |
-|---|---|---|
+| PUT / DELETE | `/api/donations/{id}` | Edit / remove donation |
+| POST | `/api/upload` | Upload photo to Supabase Storage |
 | GET | `/api/receiver/dashboard` | Receiver statistics |
-| GET | `/api/donations` | List available donations |
-| GET | `/api/donations/{id}` | Donation detail |
+| GET | `/api/donations` | Available donations |
+| GET | `/api/recommendations` | Ranked matches |
 | POST | `/api/requests` | Submit request |
 | GET | `/api/requests/my` | Own requests |
-| GET | `/api/recommendations` | Ranked matches |
+| PUT | `/api/requests/{id}/approve` | Approve request |
+| PUT | `/api/requests/{id}/reject` | Reject request |
+| PUT | `/api/requests/{id}/cancel` | Cancel request |
 | POST | `/api/requests/{id}/confirm-collection` | Confirm collection |
-| GET | `/api/notifications` | User notifications |
-
-### Admin (Bearer token, role `admin`)
-| Method | Path | Purpose |
-|---|---|---|
 | GET | `/api/admin/dashboard` | Platform statistics |
-| GET | `/api/admin/{donors\|receivers\|donations\|requests\|activity}` | List records |
-| PUT | `/api/admin/users/{id}/verify` | Verify/unverify user |
+| GET | `/api/admin/users` | User management list |
+| PUT | `/api/admin/users/{id}/verify` | Verify or suspend account |
+| GET | `/api/admin/{donors,receivers,donations,requests,activity,disputes}` | Admin lists |
 
-### DSA Lab (public)
-`POST /api/dsa/...` endpoints listed in the [DSA Lab](#dsa-lab) table, plus `GET /api/dsa/algorithms`.
-
-All cross-origin responses include CORS headers; `OPTIONS` preflight is handled globally.
-
----
-
-## Data structures & complexity
-
-| Structure | Used for | Key operations |
-|---|---|---|
-| Singly Linked List | Food item lists | Insert head O(1), search/traverse O(n) |
-| Queue (FIFO) | Request processing | Enqueue/dequeue O(1) |
-| Priority Queue (min-heap) | Expiry urgency | Insert/extract O(log n), peek O(1) |
-| Hash Table (chaining) | Fast key lookup | Average O(1), worst O(n) |
-| Sorting (merge/quick/insertion) | Ranked results | O(n log n) average; O(n²) for insertion |
-| Searching (linear/binary) | Finding records | O(n) / O(log n) |
-| Graph (BFS/DFS/Dijkstra) | City routing | O(V+E) / O((V+E) log V) |
-| Stack (LIFO) | Reversible admin actions | Push/pop O(1) |
-
-**Recommendation matching score** (in `MatchingService`):
-
-- Category match: **30%**
-- Location/city match: **25%**
-- Expiry urgency: **25%**
-- Quantity suitability: **20%**
-
-Expired or unavailable donations score `0`. Results are sorted with quick sort — `O(n log n)` time, `O(n)` space.
+All cross-origin responses include CORS headers.
 
 ---
 
 ## Tests
 
-### DSA unit tests (C++)
-
 ```powershell
 .\build\dsa_tests.exe
-```
-
-Expected: `=== RESULTS: 38 passed, 0 failed ===`
-
-### API smoke test (live HTTP)
-
-Start the backend in demo mode, then:
-
-```powershell
 powershell -ExecutionPolicy Bypass -File tests\api_smoke_test.ps1
 ```
 
-Expected: `=== RESULTS: 53 passed, 0 failed ===`
-
-> Both tests were actually executed during development; results are not simulated.
+Run the smoke test while the backend is running. Actual results are recorded in the terminal output during verification; do not claim a passing result unless you ran it.
 
 ---
 
-## Deploying to Vercel (important note)
+## Deployment
 
-**Vercel serves static files and serverless functions; it does not run a persistent C++ Crow server.**
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
-Recommended approach:
+Summary:
 
-1. **Frontend → Vercel**: import the repository and set the build output to `frontend` (no build command needed). All pages and assets are static.
-2. **Backend → a C++-capable host**: run `zero_hunger_server.exe` (or a Linux build) on a VPS, a container service, or any host that lets you run a long-lived process (e.g. Render, Fly.io, a small VM). Configure `FRONTEND_ORIGIN` to your Vercel URL.
-3. Point `ZH_API_BASE` in `frontend/js/api.js` at your backend URL before deploying, or define it globally in the page.
-
-If you only deploy the frontend to Vercel without a running backend, the pages will load but API calls will fail. Demo mode requires the C++ server too.
+- Deploy `frontend/` as a static site — one public URL.
+- Set the `<meta name="zh-api-base" content="...">` value in each page or `window.ZH_API_BASE` to the C++ backend origin. Leave it empty for same-origin proxying.
+- `vercel.json` contains a placeholder rewrite to the backend host; replace `YOUR_BACKEND_HOST` with your real long-running C++ service.
+- Vercel cannot run the persistent Crow server. Use a VPS, container host or another long-running service for the backend.
+- Configure `APP_URL` and Supabase redirect URLs to the same public frontend domain.
 
 ---
 
@@ -379,23 +325,21 @@ If you only deploy the frontend to Vercel without a running backend, the pages w
 
 | Problem | Fix |
 |---|---|
-| `crow_all.h: No such file` | Put the single header in your compiler's include directory (see Quick start). |
-| `cannot open output file ... Permission denied` | Stop a running `zero_hunger_server.exe` before rebuilding. |
-| Frontend says "Cannot reach the server" | Start the backend and confirm `http://localhost:8080/api/health` returns `{"status":"ok"}`. |
-| Login works but pages redirect | Make sure you use the correct portal (each role can only access its own portal). |
-| CORS error in browser | Set `FRONTEND_ORIGIN` in `.env` to your frontend's exact URL and restart the backend. |
-| Data disappears on restart | That is expected in demo mode. Configure Supabase for persistence. |
+| `crow_all.h: No such file` | Install Crow v1.3.5 and put the header in the compiler include path. |
+| Cannot reach the API | Start the C++ server; check `/api/health`; set `ZH_API_BASE` correctly. |
+| Google button says not configured | Add Supabase credentials and enable Google provider. |
+| Reset email never arrives | Check Supabase Auth email settings and redirect URLs. |
+| CORS error | Set `FRONTEND_ORIGIN` to the exact frontend origin and restart the backend. |
+| Data disappears on restart | Expected in demo mode; configure Supabase for persistence. |
+| Dashboard redirects unexpectedly | The role is verified server-side; sign in with the correct account. |
 
 ---
 
-## Academic integrity note
+## Academic integrity
 
-- All sample people, businesses and organizations are **fictional** and created for demonstration.
-- No real NGO partnerships or real-world deployment claims are made.
+- All sample data is fictional.
+- No real NGO partnerships or production claims are made.
 - The project is intended as a university DSA coursework demonstration.
-
----
-
-## License
+- Hero and category photos are free-to-use Unsplash images; see `frontend/assets/ATTRIBUTION.txt`.
 
 Free and open source for educational use. Supabase, Crow, libcurl, nlohmann/json and ASIO retain their respective licenses.

@@ -3,26 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="zh-api-base" content="">
   <title>DSA Lab — Zero Hunger</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="container" style="display:flex;justify-content:space-between;align-items:center;width:100%">
-    <div class="logo">🌱 Zero Hunger · DSA Lab</div>
-    <div>
-      <a href="index.html" class="btn btn-secondary btn-sm">Home</a>
-      <a id="portal-link" href="index.html" class="btn btn-primary btn-sm">My Portal</a>
-    </div>
-  </div>
-</header>
+<div id="site-nav"></div>
 
-<main class="container" style="padding-top:32px;padding-bottom:60px">
-  <div class="alert alert-info">
-    This lab calls the <strong>C++ backend</strong> directly. Every algorithm runs in C++17 — the browser only sends input and displays the result, steps and complexity.
+<main class="container" style="padding-top:38px;padding-bottom:72px">
+  <div class="section-head" style="margin-bottom:28px">
+    <span class="eyebrow">Data structures in action</span>
+    <h1 class="section-title">DSA Lab</h1>
+    <p class="section-sub">Every algorithm runs in the C++17 backend. The browser only sends input and displays the result, steps and complexity.</p>
   </div>
   <div class="dsa-layout">
-    <aside class="dsa-menu">
+    <aside class="dsa-menu panel">
       <h3>Linear Structures</h3>
       <button data-alg="linked-list" class="active">Linked List</button>
       <button data-alg="queue">Queue</button>
@@ -52,14 +47,13 @@
   </div>
 </main>
 
-<script src="js/api.js"></script>
-<script src="js/common.js"></script>
-<script>
-  (function () {
-    var u = ZH.user();
-    if (u && ZH.token()) document.getElementById('portal-link').href = UI.roleHome(u.role);
-  })();
+<div id="site-footer"></div>
+<div id="toast-stack" class="toast-stack"></div>
 
+<script src="/js/config.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/common.js"></script>
+<script>
   var ops = {
     'linked-list': {
       title: 'Singly Linked List', desc: 'A chain of nodes where each node stores a value and a pointer to the next node. Insert/delete at head is O(1); search and traversal are O(n).',
@@ -217,19 +211,23 @@
     var values = {};
     def.fields.forEach(function(f){ values[f.id] = UI.val('dsa-' + f.id); });
     var body = def.parse(values);
+    // Sorting and searching share one C++ handler and receive the algorithm in the body.
     var path = '/api/dsa/' + currentAlg + '/' + currentOp;
+    if (currentAlg === 'sorting' || currentAlg === 'searching') path = '/api/dsa/' + currentAlg + '/run';
     var box = document.getElementById('result-box');
     UI.loading(box);
     try {
       var r = await ZH.post(path, body);
       var out = r.output || {};
-      var h = '<div class="alert alert-success">✅ Executed <strong>' + UI.esc(r.algorithm) + '</strong></div>';
+      var h = '<div class="alert alert-success">Executed <strong>' + UI.esc(r.algorithm) + '</strong> in the C++ backend.</div>';
       h += '<div class="code-output">' + UI.esc(JSON.stringify(out, null, 2)) + '</div>';
-      h += '<div class="complexity-row"><span class="complexity-chip">⏱ Time: ' + UI.esc(r.time_complexity) + '</span><span class="complexity-chip">💾 Space: ' + UI.esc(r.space_complexity) + '</span></div>';
-      h += '<div class="card mt-3" style="box-shadow:none;background:var(--gray-50)"><strong>Steps</strong><p class="mt-2">' + UI.esc(r.steps) + '</p></div>';
-      h += '<details class="mt-3"><summary style="cursor:pointer">Input sent to C++</summary><div class="code-output mt-2">' + UI.esc(JSON.stringify(r.input, null, 2)) + '</div></details>';
+      var tc = String(r.time_complexity || '').replace(/^Time:\s*/i, '');
+      var sc = String(r.space_complexity || '').replace(/^Space:\s*/i, '');
+      h += '<div class="complexity-row"><span class="complexity-chip">' + UI.icon('clock') + ' Time: ' + UI.esc(tc) + '</span><span class="complexity-chip">' + UI.icon('chart') + ' Space: ' + UI.esc(sc) + '</span></div>';
+      h += '<div class="panel" style="box-shadow:none;background:var(--wash);margin-top:14px"><div class="panel-body"><strong>Steps</strong><p style="margin-top:8px">' + UI.esc(r.steps) + '</p></div></div>';
+      h += '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Input sent to C++</summary><div class="code-output" style="margin-top:10px">' + UI.esc(JSON.stringify(r.input, null, 2)) + '</div></details>';
       box.innerHTML = h;
-    } catch (err) { box.innerHTML = UI.alert(err.message, 'error'); }
+    } catch (err) { UI.showMessage(box, err.message, 'error'); }
   });
 
   selectAlg('linked-list');

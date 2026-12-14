@@ -52,6 +52,8 @@ public:
     HttpResult authRefresh(const std::string& refreshToken);
     HttpResult authGetUser(const std::string& accessToken);
     HttpResult authSignOut(const std::string& accessToken);
+    HttpResult authRecover(const std::string& email, const std::string& redirectTo = "");
+    HttpResult authUpdateUser(const std::string& accessToken, const nlohmann::json& attributes);
 
     static nlohmann::json parseJsonSafe(const std::string& body);
 

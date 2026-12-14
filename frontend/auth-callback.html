@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="zh-api-base" content="">
+  <title>Signing you in — Zero Hunger</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="auth-page">
+  <div class="auth-dialog" style="max-width:520px">
+    <div class="auth-form-side" style="grid-column:1/-1">
+      <a href="/index.html" class="brand"><span class="brand-mark" data-icon="leaf"></span><span>Zero Hunger</span></a>
+      <div id="callback-state" style="margin-top:36px">
+        <div class="loading-block"><div class="spinner"></div><span>Verifying your Google account…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    (function () {
+      function readParam(name) {
+        var hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+        var query = new URLSearchParams(location.search);
+        return hash.get(name) || query.get(name) || '';
+      }
+      async function finish() {
+        var state = document.getElementById('callback-state');
+        var access = readParam('access_token');
+        var refresh = readParam('refresh_token');
+        if (!access) {
+          state.innerHTML = '<div class="alert alert-error">No Google session was returned. Please try signing in again.</div>' +
+            '<a href="/index.html?auth=login" class="btn btn-primary btn-block">Back to sign in</a>';
+          return;
+        }
+        try {
+          var user = await ZH.post('/api/auth/callback', { access_token: access, refresh_token: refresh });
+          ZH.setToken(user.access_token || access);
+          ZH.setUser({ id: user.id, email: user.email, role: user.role, full_name: user.full_name, city: user.city, demo: !!user.demo });
+          state.innerHTML = '<div class="alert alert-success">Signed in as <strong>' + UI.esc(user.full_name || user.email) + '</strong>.</div>' +
+            '<p class="muted">Taking you to your dashboard…</p>';
+          location.href = ZH.homeFor(user.role);
+        } catch (e) {
+          state.innerHTML = '<div class="alert alert-error">' + UI.esc(e.message) + '</div>' +
+            '<a href="/index.html?auth=login" class="btn btn-primary btn-block">Back to sign in</a>';
+        }
+      }
+      document.querySelectorAll('[data-icon]').forEach(function (el) { el.innerHTML = UI.icon(el.dataset.icon); });
+      finish();
+    })();
+  </script>
+</body>
+</html>

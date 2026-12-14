@@ -1,4 +1,5 @@
-﻿#include "DonationService.h"
+#include "DonationService.h"
+#include "MatchingService.h"
 #include <iostream>
 #include <algorithm>
 
@@ -73,9 +74,29 @@ DonationService::Result DonationService::createRequest(const std::string& token,
     p["receiver_id"] = receiverId;
     p["status"] = "pending";
     p.erase("id"); p.erase("approved_quantity");
-    if (p.value("requested_quantity", 0.0) <= 0) {
-        Result r; r.status=400; r.error="Requested quantity must be positive."; r.data=err(r.error); return r;
-    }
+
+    auto reject = [](const std::string& message) {
+        Result r; r.status=400; r.error=message; r.data=err(message); return r;
+    };
+
+    double requested = p.value("requested_quantity", 0.0);
+    if (requested <= 0) return reject("Requested quantity must be positive.");
+    std::string donationId = p.value("donation_id", "");
+    if (donationId.empty()) return reject("Donation is required.");
+
+    // Server-side guard: never trust a client-side quantity limit.
+    auto check = sb_.select("donations", "id=eq." + q(donationId) + "&select=id,quantity,remaining_quantity,status,safe_collection_deadline", token);
+    if (!check.ok()) return reject("Unable to verify the donation right now.");
+    nlohmann::json rows = SupabaseService::parseJsonSafe(check.body);
+    if (!rows.is_array() || rows.empty()) return reject("Donation not found.");
+    nlohmann::json donation = rows[0];
+    std::string status = donation.value("status", "");
+    if (status != "available" && status != "partially_reserved") return reject("This donation is no longer available.");
+    double remaining = donation.value("remaining_quantity", donation.value("quantity", 0.0));
+    if (requested > remaining) return reject("Requested quantity exceeds the amount available.");
+    long long expiry = MatchingService::parseIsoToEpoch(donation.value("safe_collection_deadline", ""));
+    if (expiry > 0 && expiry <= std::time(nullptr)) return reject("This donation has passed its collection deadline.");
+
     return fromHttp(sb_.insert("donation_requests", p, token));
 }
 
@@ -111,6 +132,32 @@ DonationService::Result DonationService::rejectRequest(const std::string& token,
     return fromHttp(sb_.update("donation_requests", "id=eq." + q(requestId), p, token));
 }
 
+DonationService::Result DonationService::cancelRequest(const std::string& token, const std::string& receiverId, const std::string& requestId) {
+    using nlohmann::json;
+    auto reqRes = sb_.select("donation_requests", "id=eq." + q(requestId) + "&select=*&limit=1", token);
+    auto arr = SupabaseService::parseJsonSafe(reqRes.body);
+    if (!reqRes.ok() || !arr.is_array() || arr.empty()) {
+        Result res; res.ok=false; res.status=404; res.data=json{{"error","Request not found."}}; res.error=""; return res;
+    }
+    auto req = arr[0];
+    if (req.value("receiver_id", "") != receiverId) {
+        Result res; res.ok=false; res.status=403; res.data=json{{"error","Not your request."}}; res.error=""; return res;
+    }
+    if (req.value("status", "") != "pending") {
+        Result res; res.ok=false; res.status=400; res.data=json{{"error","Only pending requests can be cancelled."}}; res.error=""; return res;
+    }
+    auto r = sb_.update("donation_requests", "id=eq." + q(requestId), json{{"status","cancelled"}}, token);
+    auto body = SupabaseService::parseJsonSafe(r.body);
+    if (!r.ok()) {
+        Result res; res.ok=false; res.status=r.status; res.data=json{{"error", body.value("message", r.error.empty() ? "Failed to cancel request." : r.error)}}; res.error=r.error; return res;
+    }
+    json details = json::object(); details["status"] = "cancelled";
+    sb_.insert("activity_logs", json{{"actor_id",receiverId},{"actor_role","receiver"},{"action","cancel_request"},{"entity_type","request"},{"entity_id",requestId},{"details",details}}, token, false);
+    Result outRes; outRes.ok=true; outRes.status=200; outRes.error="";
+    if (body.is_array() && !body.empty()) outRes.data = body[0];
+    else outRes.data = json{{"message","Request cancelled."}};
+    return outRes;
+}
 DonationService::Result DonationService::confirmCollection(const std::string& token, const std::string& actorId, const std::string& requestId) {
     nlohmann::json payload = { {"p_request_id", requestId}, {"p_actor_id", actorId} };
     return fromHttp(sb_.rpc("confirm_collection", payload, token));

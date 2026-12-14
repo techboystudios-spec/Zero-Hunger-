@@ -1,0 +1,110 @@
+/* ==========================================================================
+   Zero Hunger — public homepage behaviour.
+   Loads real statistics and a sanitized donation preview from the C++ API.
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  function renderIcons() {
+    document.querySelectorAll('[data-icon]').forEach(function (el) {
+      var name = el.getAttribute('data-icon');
+      el.innerHTML = UI.icon(name);
+      if (el.classList.contains('dot') || el.classList.contains('stat-icon')) {
+        el.querySelector('svg').style.width = '50%';
+        el.querySelector('svg').style.height = '50%';
+      }
+    });
+  }
+
+  function statCard(value, label, iconName, accent) {
+    return '<div class="stat-card fade-up"><div class="stat-icon" style="' + (accent || '') + '">' + UI.icon(iconName) + '</div>' +
+      '<div class="stat-value">' + UI.esc(UI.fmtNumber(value)) + '</div><div class="stat-label">' + UI.esc(label) + '</div></div>';
+  }
+
+  async function loadStats() {
+    var host = document.getElementById('public-stats');
+    var note = document.getElementById('stats-note');
+    try {
+      var d = await ZH.get('/api/public/stats');
+      host.innerHTML =
+        statCard(d.total_donations, 'Donations listed', 'box') +
+        statCard(d.active_donations, 'Available right now', 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)') +
+        statCard(d.completed_donations, 'Handovers completed', 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)') +
+        statCard(d.verified_donors + d.verified_receivers, 'Verified community members', 'users', 'color:var(--teal-dark)');
+      note.textContent = d.demo
+        ? 'Demo mode: figures come from fictional in-memory sample data and reset when the server restarts.'
+        : 'Live figures from Supabase. Updated whenever the page loads.';
+    } catch (e) {
+      host.innerHTML = statCard(0, 'Donations listed', 'box') + statCard(0, 'Available right now', 'leaf') +
+        statCard(0, 'Handovers completed', 'check') + statCard(0, 'Verified community members', 'users');
+      note.textContent = 'Statistics are currently unavailable. Showing zero until the API is reachable.';
+    }
+  }
+
+  function donationCard(d) {
+    var img = d.image_url
+      ? '<img src="' + UI.esc(d.image_url) + '" alt="" loading="lazy">'
+      : '<div style="display:grid;place-items:center;height:100%">' + UI.icon('leaf') + '</div>';
+    var qty = d.remaining_quantity != null ? d.remaining_quantity : d.quantity;
+    return '<article class="donation-card fade-up">' +
+      '<div class="thumb">' + img + '<span class="cat-pill">' + UI.esc(d.category || 'Food') + '</span></div>' +
+      '<div class="donation-body"><h3>' + UI.esc(d.food_name) + '</h3>' +
+      '<div class="meta"><span>' + UI.icon('pin') + UI.esc(d.city || 'Location shared after sign-in') + '</span>' +
+      '<span>' + UI.icon('clock') + UI.esc(UI.fmtDate(d.safe_collection_deadline)) + '</span></div>' +
+      '<div class="donation-foot"><span class="qty-chip">' + UI.esc(qty) + ' ' + UI.esc(d.unit || '') + ' available</span>' +
+      '<button class="btn btn-outline btn-xs" data-auth="register" data-role="receiver">Request</button></div></div></article>';
+  }
+
+  async function loadDonations() {
+    var host = document.getElementById('public-donations');
+    try {
+      var list = await ZH.get('/api/public/donations');
+      var arr = Array.isArray(list) ? list : (list.items || list.donations || []);
+      host.innerHTML = arr.length ? arr.slice(0, 6).map(donationCard).join('')
+        : '<div class="panel" style="grid-column:1/-1"><div class="empty-state">' + UI.icon('box') +
+          '<strong>No donations available yet</strong><span>Be the first to share surplus food in your community.</span>' +
+          '<button class="btn btn-primary btn-sm" data-auth="register" data-role="donor" style="margin-top:14px">Donate Food</button></div></div>';
+      bindAuthButtons(host);
+      renderIcons();
+    } catch (e) {
+      host.innerHTML = '<div class="panel" style="grid-column:1/-1"><div class="empty-state">' + UI.icon('box') +
+        '<strong>Preview unavailable</strong><span>The donation feed will appear when the API is reachable.</span></div></div>';
+    }
+  }
+
+  function bindAuthButtons(scope) {
+    (scope || document).querySelectorAll('[data-auth]').forEach(function (btn) {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (global.openAuth) global.openAuth(btn.dataset.auth || 'login', btn.dataset.role || '');
+      });
+    });
+  }
+
+  global.applySocialLinks = async function () {
+    var host = document.getElementById('footer-social');
+    if (!host) return;
+    var links = null;
+    try {
+      var cfg = await ZH.get('/api/config');
+      links = cfg.social_links || global.ZH_SOCIAL_LINKS || null;
+    } catch (e) { links = global.ZH_SOCIAL_LINKS || null; }
+    var keys = links ? Object.keys(links).filter(function (k) { return !!links[k]; }) : [];
+    if (!keys.length) { host.style.display = 'none'; return; }
+    host.innerHTML = keys.map(function (k) {
+      var href = links[k];
+      if (k.toLowerCase() === 'email' && !/^(mailto:|https?:)/i.test(href)) href = 'mailto:' + href;
+      return '<a href="' + UI.esc(href) + '" target="_blank" rel="noopener">' + UI.esc(k) + '</a>';
+    }).join(' ');
+    host.style.display = 'block';
+  };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    renderIcons();
+    bindAuthButtons(document);
+    loadStats();
+    loadDonations();
+  });
+})(window);

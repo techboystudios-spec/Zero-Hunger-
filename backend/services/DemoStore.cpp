@@ -1,4 +1,4 @@
-﻿#include "DemoStore.h"
+#include "DemoStore.h"
 #include <algorithm>
 #include <ctime>
 #include <sstream>
@@ -180,6 +180,32 @@ json DemoStore::deleteDonation(const std::string& donorId, const std::string& id
 }
 
 json DemoStore::createRequest(const std::string& receiverId, const json& body) {
+    std::string donationId = body.value("donation_id", "");
+    if (donationId.empty()) return json{{"error", "Donation is required."}};
+
+    json donation;
+    bool found = false;
+    for (auto& d : donations_) {
+        if (d.value("id", "") == donationId) { donation = d; found = true; break; }
+    }
+    if (!found) return json{{"error", "Donation not found."}};
+
+    double qty = body.value("requested_quantity", 0.0);
+    if (qty <= 0) return json{{"error", "Requested quantity must be positive."}};
+    double remaining = donation.value("remaining_quantity", donation.value("quantity", 0.0));
+    if (qty > remaining) return json{{"error", "Requested quantity exceeds the amount available."}};
+
+    std::string status = donation.value("status", "");
+    if (status == "expired" || status == "withdrawn" || status == "completed" || status == "reserved" || status == "cancelled")
+        return json{{"error", "This donation is no longer available."}};
+    long long expiry = MatchingService::parseIsoToEpoch(donation.value("safe_collection_deadline", ""));
+    if (expiry > 0 && expiry <= std::time(nullptr)) return json{{"error", "This donation has passed its collection deadline."}};
+
+    for (auto& r : requests_) {
+        if (r.value("donation_id", "") == donationId && r.value("receiver_id", "") == receiverId && r.value("status", "") == "pending")
+            return json{{"error", "You already have a pending request for this donation."}};
+    }
+
     json r = body; r["id"]=newId("request"); r["receiver_id"]=receiverId; r["status"]="pending"; r["created_at"]=nowIso(0); requests_.push_back(r);
     notifications_.push_back({{"id",newId("notif")},{"user_id",receiverId},{"title","Request submitted"},{"message","Your request was submitted for approval."},{"type","request"},{"is_read",false},{"created_at",nowIso(0)}});
     return r;
@@ -200,6 +226,20 @@ json DemoStore::approveRequest(const std::string& donorId, const std::string& re
 
 json DemoStore::rejectRequest(const std::string& donorId, const std::string& requestId, const std::string& reason) { for (auto& r:requests_) if (r.value("id","")==requestId) { bool owned=false; for (auto& d:donations_) if (d.value("id","")==r.value("donation_id","") && d.value("donor_id","")==donorId) owned=true; if (!owned) return json{{"error","Not authorized"}}; r["status"]="rejected"; r["rejection_reason"]=reason; return json{{"message","Request rejected"}}; } return json{{"error","Request not found"}}; }
 
+json DemoStore::cancelRequest(const std::string& receiverId, const std::string& requestId) {
+    for (auto& r : requests_) {
+        if (r.value("id","") == requestId && r.value("receiver_id","") == receiverId) {
+            std::string st = r.value("status", "");
+            if (st != "pending") return json{{"error","Only pending requests can be cancelled."}};
+            r["status"] = "cancelled";
+            r["updated_at"] = nowIso(0);
+            notifications_.push_back({{"id",newId("notif")},{"user_id",receiverId},{"title","Request cancelled"},{"message","Your pending request was cancelled."},{"type","request"},{"is_read",false},{"created_at",nowIso(0)}});
+            logs_.push_back({{"id",newId("log")},{"actor_id",receiverId},{"actor_role","receiver"},{"action","cancel_request"},{"entity_type","request"},{"entity_id",requestId},{"details",{{"status","cancelled"}}},{"created_at",nowIso(0)}});
+            return r;
+        }
+    }
+    return json{{"error","Request not found."}};
+}
 json DemoStore::confirmCollection(const std::string& actorId, const std::string& requestId) {
     json req; bool found=false; for (auto& r:requests_) if (r.value("id","")==requestId) { req=r; found=true; } if (!found) return json{{"error","Request not found"}};
     std::string status=req.value("status",""); if (status!="approved" && status!="ready_for_collection") return json{{"error","Request must be approved before collection"}};
@@ -219,11 +259,105 @@ json DemoStore::adminList(const std::string& table, const std::string& query) {
 
 json DemoStore::verifyUser(const std::string& userId, const std::string& status) { for(auto& u:users_) if(u.value("id","")==userId){u["verification_status"]=status;u["is_verified"]=(status=="approved");return json{{"message","Verification updated"},{"status",status}};} return json{{"error","User not found"}}; }
 
+json DemoStore::adminUsers() {
+    json out = json::array();
+    for (auto& u : users_) {
+        json x = u;
+        x.erase("password_demo");
+        // Add a stable created_at field for UI sorting when absent.
+        if (!x.contains("created_at")) x["created_at"] = nowIso(-86400);
+        out.push_back(x);
+    }
+    return out;
+}
+
+json DemoStore::suspendUser(const std::string& userId) {
+    for (auto& u : users_) {
+        if (u.value("id", "") == userId) {
+            u["verification_status"] = "suspended";
+            u["is_verified"] = false;
+            logs_.push_back({{"id",newId("log")},{"actor_role","admin"},{"action","suspend_user"},{"entity_type","profile"},{"entity_id",userId},{"details",{{"status","suspended"}}},{"created_at",nowIso(0)}});
+            json out = u; out.erase("password_demo");
+            return json{{"message","User suspended."},{"user",out}};
+        }
+    }
+    return json{{"error","User not found"}};
+}
+
 json DemoStore::notifications(const std::string& userId) { json out=json::array(); for(auto& n:notifications_) if(n.value("user_id","")==userId) out.push_back(n); return out; }
 
 json DemoStore::recommendations(const std::string& receiverId, const std::string& category, double quantity, std::string city) {
     std::string rc; for(auto&r:receivers_) if(r.value("id","")==receiverId) rc=r.value("city",""); if(city.empty())city=rc; long long now=std::time(nullptr); std::vector<std::pair<double,json>> scored;
     for(auto& d:listDonations("")) { DonationRecord rec; rec.id=d.value("id",""); rec.foodName=d.value("food_name",""); rec.category=d.value("category",""); rec.remainingQuantity=d.value("remaining_quantity",0.0); rec.city=d.value("city",""); rec.expiryEpoch=MatchingService::parseIsoToEpoch(d.value("safe_collection_deadline","")); rec.status=d.value("status",""); double s=MatchingService::score(rec,category,quantity,city,now); if(s>0) scored.push_back({s,d}); }
     Sorting::quickSort(scored,[](const std::pair<double,json>& a,const std::pair<double,json>& b){return a.first>b.first;}); json out=json::array(); for(auto& p:scored){ json item=p.second; item["match_score"]=p.first; item["demo"]=true; out.push_back(item);} return out; }
+
+json DemoStore::publicStats() {
+    long long totalDonations = (long long)donations_.size();
+    long long activeDonations = 0;
+    long long completedDonations = 0;
+    long long verifiedDonors = 0;
+    long long verifiedReceivers = 0;
+    double totalQtyDistributed = 0.0;
+
+    for (auto& d : donations_) {
+        std::string status = d.value("status", "");
+        if (status == "available" || status == "partially_reserved") activeDonations++;
+        if (status == "completed") completedDonations++;
+    }
+    for (auto& u : users_) {
+        if (u.value("is_verified", false) && u.value("role", "") == "donor") verifiedDonors++;
+        if (u.value("is_verified", false) && u.value("role", "") == "receiver") verifiedReceivers++;
+    }
+    for (auto& c : collections_) {
+        totalQtyDistributed += c.value("collected_quantity", 0.0);
+    }
+
+    return json{
+        {"total_donations", totalDonations},
+        {"active_donations", activeDonations},
+        {"completed_donations", completedDonations},
+        {"verified_donors", verifiedDonors},
+        {"verified_receivers", verifiedReceivers},
+        {"total_quantity_distributed", totalQtyDistributed},
+        {"demo", true}
+    };
+}
+
+json DemoStore::publicDonations() {
+    // Public-safe view: no pickup address, donor contact, notes, or donor_id.
+    json out = json::array();
+    for (auto& d : listDonations("")) {
+        out.push_back({
+            {"id", d.value("id", "")},
+            {"food_name", d.value("food_name", "")},
+            {"category", d.value("category", "")},
+            {"city", d.value("city", "")},
+            {"quantity", d.value("quantity", 0.0)},
+            {"remaining_quantity", d.value("remaining_quantity", 0.0)},
+            {"unit", d.value("quantity_unit", d.value("unit", ""))},
+            {"image_url", d.value("image_url", "")},
+            {"safe_collection_deadline", d.value("safe_collection_deadline", "")},
+            {"status", d.value("status", "")}
+        });
+    }
+    return out;
+}
+
+json DemoStore::updateProfile(const std::string& userId, const json& body) {
+    for (auto& u : users_) {
+        if (u.value("id", "") == userId) {
+            // Only safe fields. Never allow role/verification changes.
+            if (body.contains("full_name")) u["full_name"] = body.value("full_name", u.value("full_name", ""));
+            if (body.contains("phone")) u["phone"] = body.value("phone", "");
+            if (body.contains("city")) u["city"] = body.value("city", "");
+            if (body.contains("address")) u["address"] = body.value("address", "");
+            if (body.contains("avatar_url")) u["avatar_url"] = body.value("avatar_url", "");
+            json out = u;
+            out.erase("password_demo");
+            return out;
+        }
+    }
+    return json{{"error","Profile not found."}};
+}
 
 } // namespace zh

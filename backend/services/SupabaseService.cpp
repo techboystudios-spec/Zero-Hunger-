@@ -192,6 +192,18 @@ HttpResult SupabaseService::authSignOut(const std::string& accessToken) {
     return request("POST", "/auth/v1/logout", nlohmann::json::object(), accessToken);
 }
 
+HttpResult SupabaseService::authRecover(const std::string& email, const std::string& redirectTo) {
+    nlohmann::json body = {{"email", email}};
+    if (!redirectTo.empty()) body["redirect_to"] = redirectTo;
+    // GoTrue recover endpoint sends a password reset email when SMTP is configured.
+    return request("POST", "/auth/v1/recover", body, "");
+}
+
+HttpResult SupabaseService::authUpdateUser(const std::string& accessToken, const nlohmann::json& attributes) {
+    // GoTrue user update requires the user's access token.
+    return request("PUT", "/auth/v1/user", attributes, accessToken);
+}
+
 nlohmann::json SupabaseService::parseJsonSafe(const std::string& body) {
     try { return nlohmann::json::parse(body); }
     catch (...) { return nlohmann::json::object(); }

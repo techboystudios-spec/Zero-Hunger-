@@ -3,213 +3,177 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Zero Hunger — Share Food, Spread Hope</title>
-  <link rel="stylesheet" href="css/style.css">
+  <meta name="description" content="Zero Hunger connects surplus food with people who need it. Donate food, find food, and reduce waste in your community.">
+  <meta name="zh-api-base" content="">
+  <title>Zero Hunger — Share Surplus Food. Spread Hope. Reduce Waste.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="image" href="/assets/hero-food-small.jpg" media="(max-width: 700px)">
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="container" style="display:flex;justify-content:space-between;align-items:center;width:100%">
-      <div class="logo">🌱 Zero Hunger</div>
-      <div>
-        <a href="#features" class="btn btn-secondary btn-sm">Features</a>
-        <a href="#portals" class="btn btn-secondary btn-sm">Portals</a>
-        <a href="#login" class="btn btn-primary btn-sm">Sign In</a>
-      </div>
-    </div>
-  </header>
+  <div id="site-nav"></div>
 
-  <section class="hero">
-    <h1>Zero Hunger</h1>
-    <p>A university DSA project that connects restaurants, stores and households with communities in need — powered by C++ algorithms and real database operations.</p>
-    <a href="#portals" class="btn btn-primary">Enter a Portal</a>
-    <a href="dsa-lab.html" class="btn btn-secondary">Explore the DSA Lab</a>
-  </section>
+  <main id="home">
+    <!-- HERO -->
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <div class="hero-copy fade-up">
+          <span class="eyebrow">A community food rescue platform</span>
+          <h1>Share Surplus Food. <span class="accent">Spread Hope.</span> <span class="accent-2">Reduce Waste.</span></h1>
+          <p class="lead">Zero Hunger connects restaurants, bakeries and households with trusted local receivers — so good food reaches people instead of landfills.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" data-auth="register" data-role="donor">Donate Food <span data-icon="arrow"></span></button>
+            <button class="btn btn-outline" data-auth="register" data-role="receiver">Find Food <span data-icon="arrow"></span></button>
+          </div>
+          <div class="hero-proof">
+            <div class="avatar-stack"><span>ZH</span><span>+1</span><span>+5</span></div>
+            <p><strong>Built as a university DSA project</strong><br>with a real C++ backend and Supabase database.</p>
+          </div>
+        </div>
 
-  <section class="features" id="features">
-    <div class="container">
-      <h2>How It Works</h2>
-      <div class="grid grid-3">
-        <div class="feature-card">
-          <div class="icon">🍽️</div>
-          <h3>Donors Post Surplus</h3>
-          <p>Registered donors list surplus food with quantity, category, location and a safe collection deadline.</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">🤝</div>
-          <h3>Receivers Request</h3>
-          <p>Verified community kitchens and charities browse available food and submit requests with one click.</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">🧠</div>
-          <h3>Smart Matching</h3>
-          <p>A weighted scoring algorithm ranks donations by category, distance, urgency and quantity using C++.</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">📊</div>
-          <h3>Live Dashboards</h3>
-          <p>Each role gets a dashboard with real statistics driven by the REST API and database.</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">🔐</div>
-          <h3>Secure Access</h3>
-          <p>Authentication and role-based access control keep donor, receiver and admin actions separate.</p>
-        </div>
-        <div class="feature-card">
-          <div class="icon">🧪</div>
-          <h3>Interactive DSA Lab</h3>
-          <p>Try linked lists, heaps, hashing, sorting, graph search and stacks through a hands-on lab.</p>
+        <div class="hero-visual fade-up">
+          <span class="hero-shape shape-dot"></span>
+          <span class="hero-shape shape-ring"></span>
+          <span class="hero-shape shape-square"></span>
+          <div class="hero-orbit">
+            <picture>
+              <source media="(max-width: 700px)" srcset="/assets/hero-food-small.jpg">
+              <img src="/assets/hero-food.jpg" alt="Community members preparing and sharing donated food" width="1200" height="1200">
+            </picture>
+          </div>
+          <div class="float-card one"><span class="dot" data-icon="check"></span> Food safely shared</div>
+          <div class="float-card two"><span class="dot" data-icon="heart"></span> Neighbours supported</div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="portal-cards" id="portals">
-    <div class="container">
-      <h2>Choose Your Portal</h2>
-      <div class="grid grid-3">
-        <div class="portal-card">
-          <h3>🔵 Admin</h3>
-          <p>Verify users, monitor all donations and requests, and review platform activity.</p>
-          <a href="admin/" class="btn btn-primary">Open Admin Portal</a>
+    <!-- CATEGORIES -->
+    <section class="section" id="categories">
+      <div class="container">
+        <div class="section-head center fade-up">
+          <span class="eyebrow">Donation types</span>
+          <h2 class="section-title">Every surplus meal has a second chance.</h2>
+          <p class="section-sub">Choose the donation path that fits you. Every listing is reviewed and visible only with the details needed to arrange collection.</p>
         </div>
-        <div class="portal-card">
-          <h3>🟢 Donor</h3>
-          <p>Post surplus food, manage your listings and respond to incoming requests.</p>
-          <a href="donor/" class="btn btn-primary">Open Donor Portal</a>
-        </div>
-        <div class="portal-card">
-          <h3>🟠 Receiver</h3>
-          <p>Discover available food, get recommendations and track your requests.</p>
-          <a href="receiver/" class="btn btn-primary">Open Receiver Portal</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="login" style="padding:60px 20px">
-    <div class="auth-wrap" style="min-height:auto;padding:0">
-      <div class="auth-card">
-        <h2>Welcome Back</h2>
-        <p class="subtitle">Sign in to your Zero Hunger account</p>
-        <div id="auth-msg"></div>
-        <div class="tabs">
-          <button id="tab-login" class="active" onclick="switchTab('login')">Sign In</button>
-          <button id="tab-register" onclick="switchTab('register')">Register</button>
-        </div>
-
-        <form id="login-form">
-          <div class="form-group">
-            <label for="login-email">Email</label>
-            <input type="email" id="login-email" class="form-control" placeholder="you@example.com" required>
-          </div>
-          <div class="form-group">
-            <label for="login-password">Password</label>
-            <input type="password" id="login-password" class="form-control" placeholder="••••••••" required>
-          </div>
-          <button type="submit" class="btn btn-primary btn-block">Sign In</button>
-        </form>
-
-        <form id="register-form" class="hidden">
-          <div class="form-group">
-            <label for="reg-name">Full Name</label>
-            <input type="text" id="reg-name" class="form-control" required>
-          </div>
-          <div class="form-group">
-            <label for="reg-email">Email</label>
-            <input type="email" id="reg-email" class="form-control" required>
-          </div>
-          <div class="form-group">
-            <label for="reg-password">Password</label>
-            <input type="password" id="reg-password" class="form-control" minlength="6" required>
-          </div>
-          <div class="form-group">
-            <label for="reg-role">I am a</label>
-            <select id="reg-role" class="form-control">
-              <option value="donor">Donor (I have surplus food)</option>
-              <option value="receiver">Receiver (I need food)</option>
-            </select>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="reg-city">City</label>
-              <input type="text" id="reg-city" class="form-control" value="Islamabad">
+        <div class="category-grid">
+          <article class="category-card fade-up">
+            <img class="cat-img" src="/assets/category-restaurant.jpg" alt="Food prepared in a restaurant kitchen" loading="lazy">
+            <div class="cat-body">
+              <span class="cat-index">01 · Food businesses</span>
+              <h3>Restaurant &amp; Hotel Donations</h3>
+              <p>Share untouched buffet portions, surplus meals and bakery stock at the end of service.</p>
             </div>
-            <div class="form-group">
-              <label for="reg-phone">Phone</label>
-              <input type="text" id="reg-phone" class="form-control">
+            <div class="cat-bar"></div>
+          </article>
+          <article class="category-card fade-up">
+            <img class="cat-img" src="/assets/category-bakery.jpg" alt="Fresh bread and bakery products" loading="lazy">
+            <div class="cat-body">
+              <span class="cat-index">02 · Retail &amp; bakeries</span>
+              <h3>Grocery &amp; Bakery Donations</h3>
+              <p>List packaged groceries, fruits and fresh baked goods before their collection deadline.</p>
             </div>
-          </div>
-          <button type="submit" class="btn btn-primary btn-block">Create Account</button>
-        </form>
-
-        <div class="mt-4" style="font-size:.8125rem;color:var(--gray-500)">
-          <strong>Demo accounts (no Supabase configured):</strong><br>
-          Admin: <code>admin@zerohunger.local</code> / <code>admin123</code><br>
-          Donor: <code>donor1@zerohunger.demo</code> / <code>demo123</code><br>
-          Receiver: <code>receiver1@zerohunger.demo</code> / <code>demo123</code>
+            <div class="cat-bar"></div>
+          </article>
+          <article class="category-card fade-up">
+            <img class="cat-img" src="/assets/category-community.jpg" alt="Community members sharing food" loading="lazy">
+            <div class="cat-body">
+              <span class="cat-index">03 · Households</span>
+              <h3>Community Food Donations</h3>
+              <p>Give extra home-cooked meals or family supplies to receivers in your local area.</p>
+            </div>
+            <div class="cat-bar"></div>
+          </article>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <footer class="site-footer">
-    <p>Zero Hunger — University Data Structures &amp; Algorithms Project · Built with C++17, Crow, Supabase and vanilla JavaScript.</p>
-    <p>All sample data is fictional and for demonstration only.</p>
-  </footer>
+    <!-- HOW IT WORKS -->
+    <section class="section how-section" id="how">
+      <div class="container">
+        <div class="section-head center fade-up">
+          <span class="eyebrow">How it works</span>
+          <h2 class="section-title">Three simple steps to make an impact.</h2>
+          <p class="section-sub">No complicated paperwork. Just safe food, clear details and a coordinated handover.</p>
+        </div>
+        <div class="step-grid">
+          <article class="step-card fade-up"><h3>Create your account</h3><p>Register as a donor or receiver in under a minute. Sign in with email or Google when Supabase is configured.</p></article>
+          <article class="step-card fade-up"><h3>List or find surplus food</h3><p>Donors publish a donation with quantity, expiry and pickup details. Receivers browse and request what they need.</p></article>
+          <article class="step-card fade-up"><h3>Coordinate and collect</h3><p>Donors approve requests, receivers confirm collection, and the platform tracks the full status of every handover.</p></article>
+        </div>
+      </div>
+    </section>
 
-  <script src="js/api.js"></script>
-  <script src="js/common.js"></script>
-  <script>
-    function switchTab(which) {
-      document.getElementById('login-form').classList.toggle('hidden', which !== 'login');
-      document.getElementById('register-form').classList.toggle('hidden', which !== 'register');
-      document.getElementById('tab-login').classList.toggle('active', which === 'login');
-      document.getElementById('tab-register').classList.toggle('active', which === 'register');
-      UI.hideMessage(document.getElementById('auth-msg'));
-    }
+    <!-- STATS -->
+    <section class="section" id="impact">
+      <div class="container">
+        <div class="section-head fade-up">
+          <span class="eyebrow">Our impact</span>
+          <h2 class="section-title">Real numbers from the platform.</h2>
+          <p class="section-sub">These figures are loaded from the C++ API and Supabase database. An empty database shows zero — never invented numbers.</p>
+        </div>
+        <div class="stats-grid" id="public-stats">
+          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
+          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
+          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
+          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
+        </div>
+        <p class="stat-note" id="stats-note">Loading live impact figures…</p>
+      </div>
+    </section>
 
-    // If already signed in, show a shortcut
-    (function () {
-      var u = ZH.user();
-      if (u && ZH.token()) {
-        var card = document.querySelector('.auth-card .subtitle');
-        if (card) card.innerHTML = 'Signed in as <strong>' + UI.esc(u.full_name || u.email) + '</strong> (' + UI.esc(u.role) + '). <a href="' + UI.roleHome(u.role) + '">Go to your portal →</a>';
-      }
-    })();
+    <!-- PUBLIC DONATION PREVIEW -->
+    <section class="section-tight" id="donations">
+      <div class="container">
+        <div class="page-head fade-up">
+          <div><span class="eyebrow">Available now</span><h2 class="section-title">Food ready to be collected.</h2><p class="section-sub">A safe, read-only preview. Addresses and contact details are shown only after sign-in.</p></div>
+          <button class="btn btn-outline" data-auth="register" data-role="receiver">Find Food</button>
+        </div>
+        <div class="preview-grid" id="public-donations">
+          <div class="donation-card"><div class="skeleton" style="height:160px;border-radius:0"></div><div class="donation-body"><div class="skeleton"></div></div></div>
+          <div class="donation-card"><div class="skeleton" style="height:160px;border-radius:0"></div><div class="donation-body"><div class="skeleton"></div></div></div>
+          <div class="donation-card"><div class="skeleton" style="height:160px;border-radius:0"></div><div class="donation-body"><div class="skeleton"></div></div></div>
+        </div>
+      </div>
+    </section>
 
-    document.getElementById('login-form').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var msg = document.getElementById('auth-msg');
-      UI.loading(msg);
-      try {
-        var r = await ZH.login(UI.val('login-email'), UI.val('login-password'));
-        location.href = UI.roleHome(r.role);
-      } catch (err) { UI.showMessage(msg, err.message, 'error'); }
-    });
+    <!-- BENEFITS -->
+    <section class="section" id="about">
+      <div class="container">
+        <div class="section-head center fade-up">
+          <span class="eyebrow">Why it matters</span>
+          <h2 class="section-title">Reducing food waste helps everyone.</h2>
+          <p class="section-sub">Small daily actions add up to measurable social and environmental change.</p>
+        </div>
+        <div class="grid-3">
+          <div class="panel fade-up"><div class="panel-body"><div class="stat-icon" data-icon="heart"></div><h3 style="margin:16px 0 8px">Feeds more people</h3><p class="muted">Safe surplus food can support families and community kitchens that need it most.</p></div></div>
+          <div class="panel fade-up"><div class="panel-body"><div class="stat-icon" data-icon="leaf"></div><h3 style="margin:16px 0 8px">Protects the planet</h3><p class="muted">Less food in landfill means fewer avoidable emissions and less wasted water and energy.</p></div></div>
+          <div class="panel fade-up"><div class="panel-body"><div class="stat-icon" data-icon="users"></div><h3 style="margin:16px 0 8px">Builds stronger communities</h3><p class="muted">Local donors and receivers work together through one transparent, respectful process.</p></div></div>
+        </div>
+      </div>
+    </section>
 
-    document.getElementById('register-form').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var msg = document.getElementById('auth-msg');
-      UI.loading(msg);
-      try {
-        var body = {
-          full_name: UI.val('reg-name'), email: UI.val('reg-email'),
-          password: UI.val('reg-password'), role: UI.val('reg-role'),
-          city: UI.val('reg-city'), phone: UI.val('reg-phone')
-        };
-        var r = await ZH.post('/api/auth/register', body);
-        // In demo mode registration returns a token immediately; with Supabase
-        // the user may need to confirm email, so fall back to showing a message.
-        if (r.access_token) {
-          ZH.setToken(r.access_token);
-          ZH.setUser({ id: r.id, email: r.email, role: r.role, full_name: r.full_name, demo: r.demo });
-          location.href = UI.roleHome(r.role);
-        } else {
-          UI.showMessage(msg, 'Account created. Please sign in.', 'success');
-          switchTab('login');
-        }
-      } catch (err) { UI.showMessage(msg, err.message, 'error'); }
-    });
-  </script>
+    <!-- CTA -->
+    <section class="section-tight">
+      <div class="container">
+        <div class="cta-panel fade-up">
+          <div><span class="eyebrow" style="color:#fff">Act today</span><h2>Don't Let Good Food Go to Waste.</h2><p>Turn surplus into support. Create a donor or receiver account and make your first connection in minutes.</p></div>
+          <div class="cta-actions">
+            <button class="btn btn-light" data-auth="register" data-role="donor">Start Donating</button>
+            <button class="btn btn-outline" style="border-color:rgba(255,255,255,.7);color:#fff" data-auth="register" data-role="receiver">Find Food Near Me</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/home.js"></script>
 </body>
 </html>

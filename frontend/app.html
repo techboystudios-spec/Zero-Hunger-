@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="zh-api-base" content="">
+  <meta name="robots" content="noindex">
+  <title>Workspace — Zero Hunger</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <aside class="app-sidebar" id="app-sidebar" aria-label="Workspace navigation">
+      <div class="loading-block"><div class="spinner"></div><span>Preparing workspace…</span></div>
+    </aside>
+
+    <main class="app-main">
+      <header class="app-topbar">
+        <button class="icon-btn menu-btn" id="app-menu-btn" aria-label="Open navigation" data-icon="menu"></button>
+        <div>
+          <h1 id="page-title">Workspace</h1>
+          <p class="small muted" id="page-subtitle">Loading your dashboard…</p>
+        </div>
+        <div class="topbar-meta">
+          <span class="mode-tag" id="mode-badge">Connecting</span>
+          <a href="/index.html" class="btn btn-outline btn-sm">Website</a>
+        </div>
+      </header>
+
+      <div class="app-content">
+        <div id="global-msg"></div>
+        <div id="app-view">
+          <div class="panel"><div class="loading-block"><div class="spinner"></div><span>Loading dashboard…</span></div></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="app-modal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head"><h3 id="app-modal-title">Detail</h3><button class="icon-btn" id="app-modal-close" aria-label="Close" data-icon="close"></button></div>
+      <div class="modal-body" id="app-modal-body"></div>
+      <div class="modal-foot" id="app-modal-foot"></div>
+    </div>
+  </div>
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

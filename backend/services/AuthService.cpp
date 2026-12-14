@@ -130,6 +130,57 @@ AuthService::Result AuthService::signOut(const std::string& accessToken) {
     return r;
 }
 
+AuthService::Result AuthService::forgotPassword(const std::string& email, const std::string& redirectTo) {
+    Result r;
+    if (email.empty()) { r.status = 400; r.error = "Email is required."; r.data = errJson(r.error); return r; }
+    auto res = sb_.authRecover(email, redirectTo);
+    r.status = res.status;
+    r.data = SupabaseService::parseJsonSafe(res.body);
+    // Supabase may return 200/{} even when email is not found (to avoid account enumeration).
+    if (res.ok() || res.status == 200) {
+        r.ok = true;
+        r.status = 200;
+        r.data = nlohmann::json{{"message","If an account exists for that email, a password reset link has been sent."}};
+        return r;
+    }
+    r.error = r.data.value("error_description", r.data.value("msg", res.error.empty() ? "Unable to process password reset request." : res.error));
+    r.data = errJson(r.error);
+    return r;
+}
+
+AuthService::Result AuthService::resetPassword(const std::string& accessToken, const std::string& newPassword) {
+    Result r;
+    if (accessToken.empty()) { r.status = 401; r.error = "A valid reset session token is required."; r.data = errJson(r.error); return r; }
+    if (newPassword.size() < 6) { r.status = 400; r.error = "Password must be at least 6 characters."; r.data = errJson(r.error); return r; }
+    auto res = sb_.authUpdateUser(accessToken, nlohmann::json{{"password", newPassword}});
+    r.status = res.status;
+    r.data = SupabaseService::parseJsonSafe(res.body);
+    if (!res.ok()) {
+        r.error = r.data.value("error_description", r.data.value("msg", "Password reset failed. The reset link may have expired."));
+        r.data = errJson(r.error);
+        return r;
+    }
+    r.ok = true;
+    r.data = nlohmann::json{{"message","Password updated successfully. You can now sign in with your new password."}};
+    return r;
+}
+
+AuthService::Result AuthService::profileForUser(const std::string& userId, const std::string& accessToken) {
+    Result r;
+    if (userId.empty()) { r.status = 400; r.error = "Missing user id."; r.data = errJson(r.error); return r; }
+    auto p = sb_.select("profiles", "id=eq." + userId + "&select=id,role,full_name,email,city,phone,verification_status,is_verified,created_at", accessToken);
+    r.status = p.status;
+    auto pj = SupabaseService::parseJsonSafe(p.body);
+    if (p.ok() && pj.is_array() && !pj.empty()) {
+        r.ok = true;
+        r.data = pj[0];
+        return r;
+    }
+    r.error = "Profile not found.";
+    r.data = errJson(r.error);
+    return r;
+}
+
 std::optional<AuthUser> AuthService::validateToken(const std::string& accessToken) {
     if (accessToken.empty()) return std::nullopt;
 

@@ -1,0 +1,7 @@
+﻿{
+  "_comment": "Replace YOUR_BACKEND_HOST.example.com with your deployed C++ API host (e.g. Render/Railway/Fly URL). Vercel rewrites.destination must be static, so this placeholder is intentional.",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://YOUR_BACKEND_HOST.example.com/api/$1" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

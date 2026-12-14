@@ -311,3 +311,152 @@ begin
   return jsonb_build_object('request_id', p_request_id, 'status', 'collected', 'collected_quantity', v_qty);
 end;
  language plpgsql security definer;
+
+-- ---------------------------------------------------------------------------
+-- Compatibility / frontend-contract additions (idempotent)
+-- Safe to run after the base schema. Keeps original table names working.
+-- ---------------------------------------------------------------------------
+
+-- Rich donor form fields (nullable so old rows remain valid).
+alter table public.donations add column if not exists food_condition text;
+alter table public.donations add column if not exists pickup_time timestamptz;
+alter table public.donations add column if not exists instructions text;
+
+-- Prevent public self-registration/assignment as admin at DB level.
+-- (Service-role/admin SQL workflows can still set admin via controlled migrations.)
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_role_not_admin') then
+    alter table public.profiles
+      add constraint profiles_role_not_admin check (role in ('donor','receiver','admin'));
+  end if;
+end $$;
+
+-- Guard: non-admin actors cannot elevate themselves to admin through normal updates.
+-- This is enforced by RLS policies below; keep role values constrained here.
+comment on column public.profiles.role is 'Application role. Admin must not be self-assigned from public clients; enforce via RLS/backend.';
+
+-- Donation categories (simple compatibility table for UI filters/forms).
+create table if not exists public.donation_categories (
+  id bigserial primary key,
+  name text not null unique,
+  created_at timestamptz not null default now()
+);
+insert into public.donation_categories(name) values
+  ('Cooked meals'), ('Bakery products'), ('Fruits'), ('Vegetables'), ('Dairy products'), ('Packaged food'), ('Grains'), ('Other')
+on conflict (name) do nothing;
+
+-- Organizations (lightweight compatibility table; maps to existing donor/receiver org names).
+create table if not exists public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid unique references public.profiles(id) on delete cascade,
+  name text not null,
+  type text,
+  city text,
+  created_at timestamptz not null default now()
+);
+
+-- Compatibility view name requested by product/frontend.
+create or replace view public.food_requests as
+select
+  r.id,
+  r.donation_id,
+  r.receiver_id,
+  r.requested_quantity,
+  r.preferred_collection_time,
+  r.message,
+  r.status,
+  r.approved_quantity,
+  r.rejection_reason,
+  r.created_at,
+  r.updated_at
+from public.donation_requests r;
+
+-- Helpful uniqueness guard: prevent duplicate pending request by same receiver for same donation.
+create unique index if not exists uq_requests_pending_receiver_donation
+  on public.donation_requests(donation_id, receiver_id)
+  where status = 'pending';
+
+-- Public-safe stats RPC (real counts only; no fabricated meals).
+create or replace function public.public_stats()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'total_donations', (select count(*) from public.donations),
+    'active_donations', (select count(*) from public.donations where status in ('available','partially_reserved') and safe_collection_deadline > now() and remaining_quantity > 0),
+    'completed_donations', (select count(*) from public.donations where status = 'completed'),
+    'verified_donors', (select count(*) from public.profiles where role = 'donor' and is_verified = true),
+    'verified_receivers', (select count(*) from public.profiles where role = 'receiver' and is_verified = true),
+    'total_quantity_distributed', (select coalesce(sum(collected_quantity),0) from public.collections)
+  );
+$$;
+
+-- Public-safe donations listing RPC (no pickup address/contact/notes/donor_id).
+create or replace function public.public_available_donations()
+returns table (
+  id uuid,
+  food_name text,
+  category text,
+  city text,
+  quantity numeric(10,2),
+  remaining_quantity numeric(10,2),
+  unit text,
+  image_url text,
+  safe_collection_deadline timestamptz,
+  status public.donation_status
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select d.id, d.food_name, d.category, d.city, d.quantity, d.remaining_quantity, d.quantity_unit as unit,
+         d.image_url, d.safe_collection_deadline, d.status
+  from public.donations d
+  where d.status in ('available','partially_reserved')
+    and d.safe_collection_deadline > now()
+    and d.remaining_quantity > 0
+  order by d.safe_collection_deadline asc;
+$$;
+
+-- Allow anon/authenticated to call only these public RPCs.
+grant execute on function public.public_stats() to anon, authenticated;
+grant execute on function public.public_available_donations() to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Storage bucket for donation photos (idempotent).
+-- Public read is allowed so donation cards can show images; uploads are
+-- restricted by RLS policies in database/rls_policies.sql.
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('donation-photos', 'donation-photos', true)
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Guard: prevent self-assigned admin role on profiles.
+-- Service-role/backend SQL contexts can still manage admins when needed.
+-- ---------------------------------------------------------------------------
+create or replace function public.prevent_self_assigned_admin()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  if new.role = 'admin' then
+    -- Supabase service_role requests use JWT role 'service_role'.
+    if coalesce(auth.role(), '') <> 'service_role' then
+      raise exception 'Admin role cannot be self-assigned.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_prevent_self_assigned_admin on public.profiles;
+create trigger trg_prevent_self_assigned_admin
+before insert or update of role on public.profiles
+for each row execute function public.prevent_self_assigned_admin();

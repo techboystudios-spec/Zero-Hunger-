@@ -26,6 +26,9 @@ public:
     Result refresh(const std::string& refreshToken);
     Result getUser(const std::string& accessToken);
     Result signOut(const std::string& accessToken);
+    Result forgotPassword(const std::string& email, const std::string& redirectTo = "");
+    Result resetPassword(const std::string& accessToken, const std::string& newPassword);
+    Result profileForUser(const std::string& userId, const std::string& accessToken);
 
     // Validates token by calling Supabase /auth/v1/user and returns profile info.
     std::optional<AuthUser> validateToken(const std::string& accessToken);

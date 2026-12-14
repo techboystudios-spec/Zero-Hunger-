@@ -31,13 +31,26 @@ create policy "profiles_update_own_or_admin" on public.profiles
 for update using (auth.uid() = id or public.is_admin(auth.uid()))
 with check (
   public.is_admin(auth.uid())
-  or (auth.uid() = id and role = (select role from public.profiles where id = auth.uid()))
+  or (
+    auth.uid() = id
+    and role = (select role from public.profiles where id = auth.uid())
+    and is_verified = (select is_verified from public.profiles where id = auth.uid())
+    and verification_status = (select verification_status from public.profiles where id = auth.uid())
+  )
 );
 
 -- DONORS
+-- IMPORTANT: do not expose donor contact details publicly. Public pages should use
+-- public_available_donations() RPC (sanitized). Authenticated users can read donor
+-- business display info for app flows; full details remain limited.
 drop policy if exists "donors_select_public_or_own_or_admin" on public.donors;
-create policy "donors_select_public_or_own_or_admin" on public.donors
-for select using (true); -- donor business info visible for donation cards; restrict sensitive cols via API/views if needed
+drop policy if exists "donors_select_authenticated_or_admin" on public.donors;
+create policy "donors_select_authenticated_or_admin" on public.donors
+for select using (
+  public.is_admin(auth.uid())
+  or auth.uid() = id
+  or auth.role() = 'authenticated'
+);
 
 drop policy if exists "donors_insert_own" on public.donors;
 create policy "donors_insert_own" on public.donors
@@ -64,13 +77,20 @@ create policy "receivers_update_own_or_admin" on public.receivers
 for update using (auth.uid() = id or public.is_admin(auth.uid()));
 
 -- DONATIONS
+-- No anonymous direct table reads. Public/landing pages must use public_available_donations()
+-- which returns sanitized columns only. This prevents leaking pickup_address/notes.
 drop policy if exists "donations_select_visible" on public.donations;
 create policy "donations_select_visible" on public.donations
 for select using (
   public.is_admin(auth.uid())
   or donor_id = auth.uid()
-  or (status in ('available','partially_reserved') and safe_collection_deadline > now() and remaining_quantity > 0)
   or exists (select 1 from public.donation_requests r where r.donation_id = donations.id and r.receiver_id = auth.uid())
+  or (
+    auth.role() = 'authenticated'
+    and status in ('available','partially_reserved')
+    and safe_collection_deadline > now()
+    and remaining_quantity > 0
+  )
 );
 
 drop policy if exists "donations_insert_own_donor" on public.donations;
@@ -143,3 +163,45 @@ for select using (public.is_admin(auth.uid()));
 drop policy if exists "activity_logs_insert_admin_or_actor" on public.activity_logs;
 create policy "activity_logs_insert_admin_or_actor" on public.activity_logs
 for insert with check (public.is_admin(auth.uid()) or actor_id = auth.uid());
+
+-- ---------------------------------------------------------------------------
+-- Storage: donation-photos bucket policies (idempotent)
+-- Run after creating the bucket in Supabase Storage.
+-- Path convention used by backend: <donor_user_id>/<timestamp>-filename
+-- ---------------------------------------------------------------------------
+
+insert into storage.buckets (id, name, public)
+values ('donation-photos', 'donation-photos', true)
+on conflict (id) do nothing;
+
+-- Public read for donation images (bucket is public; policy keeps intent explicit).
+drop policy if exists "donation_photos_public_read" on storage.objects;
+create policy "donation_photos_public_read" on storage.objects
+for select using (bucket_id = 'donation-photos');
+
+-- Donors can upload only into their own folder.
+drop policy if exists "donation_photos_donor_insert_own_folder" on storage.objects;
+create policy "donation_photos_donor_insert_own_folder" on storage.objects
+for insert to authenticated
+with check (
+  bucket_id = 'donation-photos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+  and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'donor')
+);
+
+-- Donors can update/delete only their own objects; admins can manage all.
+drop policy if exists "donation_photos_donor_update_own" on storage.objects;
+create policy "donation_photos_donor_update_own" on storage.objects
+for update to authenticated
+using (
+  bucket_id = 'donation-photos'
+  and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin(auth.uid()))
+);
+
+drop policy if exists "donation_photos_donor_delete_own" on storage.objects;
+create policy "donation_photos_donor_delete_own" on storage.objects
+for delete to authenticated
+using (
+  bucket_id = 'donation-photos'
+  and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin(auth.uid()))
+);

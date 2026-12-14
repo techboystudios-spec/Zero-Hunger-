@@ -9,4 +9,5 @@ void registerAdminRoutes(ZeroHungerApp& app, AppContext& ctx);
 void registerDonorRoutes(ZeroHungerApp& app, AppContext& ctx);
 void registerReceiverRoutes(ZeroHungerApp& app, AppContext& ctx);
 void registerDsaRoutes(ZeroHungerApp& app, AppContext& ctx);
+void registerPublicRoutes(ZeroHungerApp& app, AppContext& ctx);
 } // namespace zh

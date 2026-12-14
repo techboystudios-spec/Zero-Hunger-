@@ -1,0 +1,22 @@
+Image attribution
+=================
+
+All photographs in this folder are free to use under the Unsplash License:
+https://unsplash.com/license
+
+hero-food.jpg / hero-food-small.jpg
+  Source image: https://images.unsplash.com/photo-1649090912661-47bbda70d030
+  Optimised locally into full and small variants.
+
+category-restaurant.jpg
+  Source image: https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
+
+category-bakery.jpg
+  Source image: https://images.unsplash.com/photo-1509440159596-0249088772ff
+
+category-community.jpg
+  Source image: https://images.unsplash.com/photo-1488521787991-ed7bbaae773c
+
+The supplied design reference "donation app UI.avif" informed the layout,
+spacing, palette and component style. No unrelated reference text or imagery
+was copied into the product.

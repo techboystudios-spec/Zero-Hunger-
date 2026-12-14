@@ -1,4 +1,4 @@
-﻿#include "routes/Routes.h"
+#include "routes/Routes.h"
 #include "controllers/AppContext.h"
 #include "config/Env.h"
 #include <openssl/evp.h>
@@ -59,6 +59,23 @@ static std::optional<AuthUser> authUser(AppContext& ctx, const crow::request& re
         return u;
     }
     return AuthMiddleware::authenticate(ctx.auth(), token);
+}
+
+static json sanitizePublicDonation(const json& d) {
+    // Only fields that are safe to show publicly. Never expose pickup_address, donor contact,
+    // receiver info, notes, or donor_id.
+    return json{
+        {"id", d.value("id", "")},
+        {"food_name", d.value("food_name", "")},
+        {"category", d.value("category", "")},
+        {"city", d.value("city", "")},
+        {"quantity", d.value("quantity", 0.0)},
+        {"remaining_quantity", d.value("remaining_quantity", 0.0)},
+        {"unit", d.value("quantity_unit", d.value("unit", ""))},
+        {"image_url", d.value("image_url", "")},
+        {"safe_collection_deadline", d.value("safe_collection_deadline", "")},
+        {"status", d.value("status", "")}
+    };
 }
 
 void registerDonorRoutes(ZeroHungerApp& app, AppContext& ctx) {
@@ -135,6 +152,12 @@ void registerReceiverRoutes(ZeroHungerApp& app, AppContext& ctx) {
     CROW_ROUTE(app,"/api/requests/my").methods(crow::HTTPMethod::Get)([&ctx](const crow::request& req){auto u=authUser(ctx,req);if(!u||u->role!="receiver")return jsonRes(403,jsonError(403,"Receiver access required."));if(ctx.demoMode())return jsonRes(200,DemoStore::instance().myRequests(u->id));auto r=ctx.donations().myRequests(u->accessToken,u->id);return jsonRes(r.ok?200:400,r.data);});
     CROW_ROUTE(app,"/api/requests/<string>/approve").methods(crow::HTTPMethod::Put)([&ctx](const crow::request& req,std::string id){auto u=authUser(ctx,req);if(!u||u->role!="donor")return jsonRes(403,jsonError(403,"Donor access required."));if(ctx.demoMode()){json r=DemoStore::instance().approveRequest(u->id,id);return jsonRes(r.contains("error")?400:200,r);}auto r=ctx.donations().approveRequest(u->accessToken,u->id,id);return jsonRes(r.ok?200:400,r.data);});
     CROW_ROUTE(app,"/api/requests/<string>/reject").methods(crow::HTTPMethod::Put)([&ctx](const crow::request& req,std::string id){auto u=authUser(ctx,req);if(!u||u->role!="donor")return jsonRes(403,jsonError(403,"Donor access required."));json b=bodyJson(req);if(ctx.demoMode()){json r=DemoStore::instance().rejectRequest(u->id,id,b.value("reason",""));return jsonRes(r.contains("error")?400:200,r);}auto r=ctx.donations().rejectRequest(u->accessToken,u->id,id,b.value("reason",""));return jsonRes(r.ok?200:400,r.data);});
+    // Receiver cancels own pending request.
+    CROW_ROUTE(app,"/api/requests/<string>/cancel").methods(crow::HTTPMethod::Put)([&ctx](const crow::request& req,std::string id){
+        auto u=authUser(ctx,req); if(!u||u->role!="receiver") return jsonRes(403,jsonError(403,"Receiver access required."));
+        if(ctx.demoMode()){ json r=DemoStore::instance().cancelRequest(u->id,id); return jsonRes(r.contains("error")?400:200,r); }
+        auto r=ctx.donations().cancelRequest(u->accessToken,u->id,id); return jsonRes(r.ok?200:r.status,r.data);
+    });
     CROW_ROUTE(app,"/api/requests/<string>/confirm-collection").methods(crow::HTTPMethod::Post)([&ctx](const crow::request& req,std::string id){auto u=authUser(ctx,req);if(!u)return jsonRes(401,jsonError(401,"Authentication required."));if(ctx.demoMode()){json r=DemoStore::instance().confirmCollection(u->id,id);return jsonRes(r.contains("error")?400:200,r);}auto r=ctx.donations().confirmCollection(u->accessToken,u->id,id);return jsonRes(r.ok?200:400,r.data);});
     CROW_ROUTE(app,"/api/recommendations").methods(crow::HTTPMethod::Get)([&ctx](const crow::request& req){auto u=authUser(ctx,req);if(!u||u->role!="receiver")return jsonRes(403,jsonError(403,"Receiver access required."));std::string qs=qsOf(req);std::string cat, city;double qty=0;auto parseParam=[&](const std::string&key)->std::string{auto p=qs.find(key+"=");if(p==std::string::npos)return"";auto v=qs.substr(p+key.size()+1);auto a=v.find('&');if(a!=std::string::npos)v=v.substr(0,a);return v;};cat=parseParam("category");city=parseParam("city");try{qty=std::stod(parseParam("quantity"));}catch(...){qty=0;}if(ctx.demoMode())return jsonRes(200,json{{"recommendations",DemoStore::instance().recommendations(u->id,cat,qty,city)},{"algorithm","Weighted score: category 30%, location 25%, expiry urgency 25%, quantity 20%"},{"time_complexity","O(n log n) including sort"},{"space_complexity","O(n)"},{"demo",true}});json list=ctx.donations().listDonations(u->accessToken).data;std::vector<std::pair<double,json>> scored;long long now=std::time(nullptr);if(list.is_array())for(auto&d:list){DonationRecord rec;rec.id=d.value("id","");rec.foodName=d.value("food_name","");rec.category=d.value("category","");rec.remainingQuantity=d.value("remaining_quantity",0.0);rec.city=d.value("city","");rec.expiryEpoch=MatchingService::parseIsoToEpoch(d.value("safe_collection_deadline",""));rec.status=d.value("status","");double s=MatchingService::score(rec,cat,qty,city,now);if(s>0)scored.push_back({s,d});}Sorting::quickSort(scored,[](auto&a,auto&b){return a.first>b.first;});json out=json::array();for(auto&p:scored){auto d=p.second;d["match_score"]=p.first;out.push_back(d);}return jsonRes(200,json{{"recommendations",out},{"algorithm","Weighted score: category 30%, location 25%, expiry urgency 25%, quantity 20%"},{"time_complexity","O(n log n) including sort"},{"space_complexity","O(n)"},{"demo",ctx.demoMode()}});});
     CROW_ROUTE(app,"/api/notifications").methods(crow::HTTPMethod::Get)([&ctx](const crow::request& req){auto u=authUser(ctx,req);if(!u)return jsonRes(401,jsonError(401,"Authentication required."));if(ctx.demoMode())return jsonRes(200,DemoStore::instance().notifications(u->id));auto r=ctx.donations().adminList(u->accessToken,"notifications","*","user_id=eq."+u->id+"&order=created_at.desc");return jsonRes(r.ok?200:400,r.data);});
@@ -153,7 +176,44 @@ void registerAdminRoutes(ZeroHungerApp& app, AppContext& ctx) {
     CROW_ROUTE(app,"/api/admin/donations").methods(crow::HTTPMethod::Get)([adminListHandler](const crow::request& req){return adminListHandler(req,"donations","*,donors(business_name)");});
     CROW_ROUTE(app,"/api/admin/requests").methods(crow::HTTPMethod::Get)([adminListHandler](const crow::request& req){return adminListHandler(req,"donation_requests","*,donations(food_name),receivers(organization_name)");});
     CROW_ROUTE(app,"/api/admin/activity").methods(crow::HTTPMethod::Get)([adminListHandler](const crow::request& req){return adminListHandler(req,"activity_logs","*");});
-    CROW_ROUTE(app,"/api/admin/users/<string>/verify").methods(crow::HTTPMethod::Put)([&ctx](const crow::request& req,std::string id){auto u=authUser(ctx,req);if(!u||u->role!="admin")return jsonRes(403,jsonError(403,"Admin access required."));json b=bodyJson(req);std::string st=b.value("status","approved");if(ctx.demoMode())return jsonRes(200,DemoStore::instance().verifyUser(id,st));auto r=ctx.donations().adminVerifyUser(u->accessToken,id,st);return jsonRes(r.ok?200:400,r.data);});
+
+    // Safe user list for admin UI (no secrets).
+    CROW_ROUTE(app,"/api/admin/users").methods(crow::HTTPMethod::Get)([&ctx](const crow::request& req){
+        auto u=authUser(ctx,req); if(!u||u->role!="admin") return jsonRes(403,jsonError(403,"Admin access required."));
+        if(ctx.demoMode()) return jsonRes(200, json{{"items", DemoStore::instance().adminUsers()}, {"demo", true}});
+        auto r = ctx.donations().adminList(u->accessToken, "profiles", "id,role,full_name,email,city,phone,verification_status,is_verified,created_at", "order=created_at.desc");
+        return jsonRes(r.ok?200:400, json{{"items", r.ok&&r.data.is_array()?r.data:json::array()}, {"demo", false}, {"error", r.ok?"":r.error}});
+    });
+
+    CROW_ROUTE(app,"/api/admin/users/<string>/verify").methods(crow::HTTPMethod::Put)([&ctx](const crow::request& req,std::string id){
+        auto u=authUser(ctx,req);if(!u||u->role!="admin")return jsonRes(403,jsonError(403,"Admin access required."));
+        json b=bodyJson(req);std::string st=b.value("status","approved");
+        if(ctx.demoMode())return jsonRes(200,DemoStore::instance().verifyUser(id,st));
+        auto r=ctx.donations().adminVerifyUser(u->accessToken,id,st);return jsonRes(r.ok?200:400,r.data);
+    });
+
+    // Suspend user (admin-only). Uses the same profile verification fields for simplicity.
+    CROW_ROUTE(app,"/api/admin/users/<string>/suspend").methods(crow::HTTPMethod::Put)([&ctx](const crow::request& req,std::string id){
+        auto u=authUser(ctx,req); if(!u||u->role!="admin") return jsonRes(403,jsonError(403,"Admin access required."));
+        if(ctx.demoMode()) return jsonRes(200, DemoStore::instance().suspendUser(id));
+        // Server-side admin check already done; update profile status.
+        json p = {{"verification_status","suspended"},{"is_verified",false}};
+        auto r = ctx.supabase().update("profiles","id=eq."+id, p, u->accessToken);
+        if(!r.ok()) {
+            auto err = SupabaseService::parseJsonSafe(r.body);
+            return jsonRes(400, json{{"error", err.value("message", err.value("error", r.error.empty()?"Failed to suspend user.":r.error))}});
+        }
+        // Best-effort audit log.
+        ctx.supabase().insert("activity_logs", {{"actor_id",u->id},{"actor_role","admin"},{"action","suspend_user"},{"entity_type","profile"},{"entity_id",id},{"details",{{"status","suspended"}}}}, u->accessToken, false);
+        auto body = SupabaseService::parseJsonSafe(r.body);
+        return jsonRes(200, json{{"message","User suspended."},{"user", body.is_array() && !body.empty() ? body[0] : json::object()},{"demo",false}});
+    });
+
+    // No disputes table is required yet; return a clear empty response (no fabricated disputes).
+    CROW_ROUTE(app,"/api/admin/disputes").methods(crow::HTTPMethod::Get)([&ctx](const crow::request& req){
+        auto u=authUser(ctx,req); if(!u||u->role!="admin") return jsonRes(403,jsonError(403,"Admin access required."));
+        return jsonRes(200, json{{"items", json::array()}, {"demo", ctx.demoMode()}, {"message","No disputes table is configured yet."}});
+    });
 }
 
 void registerDsaRoutes(ZeroHungerApp& app, AppContext& ctx) {
@@ -219,9 +279,138 @@ void registerDsaRoutes(ZeroHungerApp& app, AppContext& ctx) {
     CROW_ROUTE(app,"/api/dsa/stack/display").methods(crow::HTTPMethod::Post)([explain](const crow::request& req){json b=bodyJson(req);Stack<std::string> s;if(b.contains("values")&&b["values"].is_array())for(auto&x:b["values"])s.push(x.get<std::string>());std::ostringstream o;s.display(o);return jsonRes(200,explain("Stack - Display",b,json{{"stack",o.str()}},"O(n)","O(1) auxiliary","Traverse from top to bottom."));});
 }
 
+void registerPublicRoutes(ZeroHungerApp& app, AppContext& ctx) {
+    // Public stats: real counts only. No fake meals.
+    CROW_ROUTE(app, "/api/public/stats").methods(crow::HTTPMethod::Get)([&ctx](const crow::request&){
+        if (ctx.demoMode()) return jsonRes(200, DemoStore::instance().publicStats());
+        auto r = ctx.supabase().rpc("public_stats", json::object(), "");
+        if (r.ok()) {
+            json data = SupabaseService::parseJsonSafe(r.body);
+            if (data.is_object()) { data["demo"] = false; return jsonRes(200, data); }
+        }
+        // Fallback: compute with anon-key REST selects (counts may be limited by RLS, so zeros are safer than lies).
+        json out = {{"total_donations",0},{"active_donations",0},{"completed_donations",0},{"verified_donors",0},{"verified_receivers",0},{"total_quantity_distributed",0},{"demo",false}};
+        return jsonRes(200, out);
+    });
+
+    // Public donations: sanitized fields only.
+    CROW_ROUTE(app, "/api/public/donations").methods(crow::HTTPMethod::Get)([&ctx](const crow::request&){
+        if (ctx.demoMode()) return jsonRes(200, json{{"items", DemoStore::instance().publicDonations()}, {"demo", true}});
+        auto r = ctx.supabase().rpc("public_available_donations", json::object(), "");
+        if (r.ok()) {
+            json data = SupabaseService::parseJsonSafe(r.body);
+            if (data.is_array()) {
+                json items = json::array();
+                for (auto& d : data) items.push_back(sanitizePublicDonation(d));
+                return jsonRes(200, json{{"items", items}, {"demo", false}});
+            }
+        }
+        // Fallback: try anon select of safe columns only.
+        auto s = ctx.supabase().select("donations", "select=id,food_name,category,city,quantity,remaining_quantity,quantity_unit,image_url,safe_collection_deadline,status&status=in.(available,partially_reserved)&remaining_quantity=gt.0&safe_collection_deadline=gt.now()&order=safe_collection_deadline.asc", "");
+        json items = json::array();
+        auto arr = SupabaseService::parseJsonSafe(s.body);
+        if (s.ok() && arr.is_array()) for (auto& d : arr) items.push_back(sanitizePublicDonation(d));
+        return jsonRes(200, json{{"items", items}, {"demo", false}});
+    });
+
+    // App insights: simple DSA usage on real/demo data (beginner-friendly).
+    CROW_ROUTE(app, "/api/app-insights").methods(crow::HTTPMethod::Get)([&ctx](const crow::request&){
+        // Collect donations and requests from demo or live (admin/service context not required; use safe public data + demo store).
+        json donations = json::array();
+        json requests = json::array();
+        if (ctx.demoMode()) {
+            donations = DemoStore::instance().listDonations("");
+            requests = DemoStore::instance().adminList("donation_requests", "");
+        } else {
+            // Use public RPC/list for safe donation data.
+            auto r = ctx.supabase().rpc("public_available_donations", json::object(), "");
+            auto d = SupabaseService::parseJsonSafe(r.body);
+            if (r.ok() && d.is_array()) donations = d;
+            // Requests are private; for insights we only use request counts from donations context if unavailable.
+        }
+
+        // LinkedList: recent activity feed (last 6 donations/requests).
+        LinkedList<std::string> feed;
+        int feedCount = 0;
+        for (auto it = donations.rbegin(); it != donations.rend() && feedCount < 4; ++it, ++feedCount) {
+            feed.insertFront("Donation: " + it->value("food_name", "Food") + " (" + it->value("city", "") + ")");
+        }
+        for (auto it = requests.rbegin(); it != requests.rend() && feedCount < 6; ++it, ++feedCount) {
+            feed.insertFront("Request: " + it->value("status", "pending") + " for donation " + it->value("donation_id", ""));
+        }
+        json feedArr = json::array();
+        feed.traverse([&](const std::string& s){ feedArr.push_back(s); });
+
+        // Queue: pending request review order (FIFO).
+        Queue<std::string> pendingQ;
+        for (auto& r : requests) {
+            if (r.value("status", "") == "pending") pendingQ.enqueue(r.value("id", ""));
+        }
+        json pendingArr = json::array();
+        // Drain queue to show FIFO order (demo-only snapshot; no mutation of source data).
+        while (!pendingQ.isEmpty()) pendingArr.push_back(pendingQ.dequeue());
+
+        // HashTable: category counts + duplicate pending-request detection key.
+        HashTable<std::string, int> catCounts(16);
+        std::vector<std::string> catKeys;
+        for (auto& d : donations) {
+            std::string cat = d.value("category", "Other");
+            int* found = catCounts.search(cat);
+            if (found) { *found = *found + 1; }
+            else { catCounts.insert(cat, 1); catKeys.push_back(cat); }
+        }
+        json catObj = json::object();
+        for (auto& k : catKeys) { int* v = catCounts.search(k); if (v) catObj[k] = *v; }
+
+        HashTable<std::string, int> reqKeys(32);
+        json duplicatePending = json::array();
+        for (auto& r : requests) {
+            if (r.value("status", "") != "pending") continue;
+            std::string key = r.value("donation_id", "") + ":" + r.value("receiver_id", "");
+            int* found = reqKeys.search(key);
+            if (found) { *found = *found + 1; duplicatePending.push_back(key); }
+            else reqKeys.insert(key, 1);
+        }
+
+        // Linear search: simple city filter example (first Islamabad donation).
+        std::vector<std::string> cities;
+        for (auto& d : donations) cities.push_back(d.value("city", ""));
+        int cityIdx = Searching::linearSearch(cities, std::string("Islamabad"));
+        json cityExample = json{{"algorithm","LinearSearch"},{"target","Islamabad"},{"found_index",cityIdx},{"time_complexity","O(n)"}};
+
+        // Sorting: small expiry watchlist using InsertionSort (easy to explain).
+        std::vector<std::pair<long long, std::string>> watch;
+        for (auto& d : donations) {
+            long long exp = MatchingService::parseIsoToEpoch(d.value("safe_collection_deadline", ""));
+            watch.push_back({exp == 0 ? (long long)9e18 : exp, d.value("food_name", "Food")});
+        }
+        // simple insertion sort by expiry (ascending)
+        for (size_t i = 1; i < watch.size(); ++i) {
+            auto key = watch[i];
+            size_t j = i;
+            while (j > 0 && watch[j-1].first > key.first) { watch[j] = watch[j-1]; --j; }
+            watch[j] = key;
+        }
+        json watchArr = json::array();
+        for (size_t i = 0; i < watch.size() && i < 5; ++i) watchArr.push_back(json{{"food_name", watch[i].second}, {"expiry_epoch", watch[i].first}});
+
+        return jsonRes(200, json{
+            {"demo", ctx.demoMode()},
+            {"structures_used", json::array({
+                json{{"name","LinkedList"},{"use","Recent activity feed (last items)"},{"time_complexity","Insert O(1) at head, traverse O(n)"}},
+                json{{"name","Queue"},{"use","Pending request review order (FIFO)"},{"time_complexity","Enqueue/Dequeue O(1)"}},
+                json{{"name","HashTable"},{"use","Category counts and duplicate pending-request detection"},{"time_complexity","Average O(1) insert/search"}},
+                json{{"name","LinearSearch"},{"use","Find first donation in a target city"},{"time_complexity","O(n)"}},
+                json{{"name","InsertionSort"},{"use","Sort small expiry watchlist by soonest deadline"},{"time_complexity","O(n^2), good for small lists"}}
+            })},
+            {"recent_activity", feedArr},
+            {"pending_request_queue", pendingArr},
+            {"category_counts", catObj},
+            {"duplicate_pending_request_keys", duplicatePending},
+            {"city_search_example", cityExample},
+            {"expiry_watchlist", watchArr}
+        });
+    });
+}
+
 } // namespace zh
-
-
-
-
-

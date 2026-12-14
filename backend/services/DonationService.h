@@ -26,6 +26,7 @@ public:
     Result requestsForDonation(const std::string& token, const std::string& donorId, const std::string& donationId);
     Result approveRequest(const std::string& token, const std::string& donorId, const std::string& requestId);
     Result rejectRequest(const std::string& token, const std::string& donorId, const std::string& requestId, const std::string& reason="");
+    Result cancelRequest(const std::string& token, const std::string& receiverId, const std::string& requestId);
     Result confirmCollection(const std::string& token, const std::string& actorId, const std::string& requestId);
 
     // Admin / dashboard
