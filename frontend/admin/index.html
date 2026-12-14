@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Portal — Zero Hunger</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">🌱 Zero Hunger</div>
+    <nav>
+      <a href="#" class="active" data-section="overview">📊 Overview</a>
+      <a href="#" data-section="donors">🏪 Donors</a>
+      <a href="#" data-section="receivers">🏥 Receivers</a>
+      <a href="#" data-section="donations">🍽️ Donations</a>
+      <a href="#" data-section="requests">📨 Requests</a>
+      <a href="#" data-section="activity">📜 Activity Log</a>
+      <a href="../dsa-lab.html">🧪 DSA Lab</a>
+    </nav>
+    <div class="user-box">
+      <strong id="user-name">—</strong>
+      <span id="user-role" class="muted">—</span>
+      <button class="btn btn-secondary btn-sm mt-2" onclick="doLogout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <h1 id="page-title">Admin Overview</h1>
+      <span id="mode-badge" class="badge badge-info">—</span>
+    </div>
+    <div id="global-msg"></div>
+
+    <section id="sec-overview">
+      <div class="grid grid-4" id="stat-grid"></div>
+      <div class="card mt-4"><h2>Platform Summary</h2><div id="admin-summary"></div></div>
+    </section>
+
+    <section id="sec-donors" class="hidden"><div class="card"><h2>Registered Donors</h2><div id="donors-list" class="table-wrap"></div></div></section>
+    <section id="sec-receivers" class="hidden"><div class="card"><h2>Registered Receivers</h2><div id="receivers-list" class="table-wrap"></div></div></section>
+    <section id="sec-donations" class="hidden"><div class="card"><h2>All Donations</h2><div id="donations-list" class="table-wrap"></div></div></section>
+    <section id="sec-requests" class="hidden"><div class="card"><h2>All Requests</h2><div id="requests-list" class="table-wrap"></div></div></section>
+    <section id="sec-activity" class="hidden"><div class="card"><h2>Activity Log</h2><div id="activity-list" class="table-wrap"></div></div></section>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/common.js"></script>
+<script>
+  if (!ZH.requireRole('admin')) throw new Error('Not authorized');
+  document.getElementById('user-name').textContent = ZH.user().full_name || ZH.user().email;
+  document.getElementById('user-role').textContent = 'Admin';
+  async function doLogout() { await ZH.logout(); location.href = '../index.html'; }
+
+  var sections = ['overview','donors','receivers','donations','requests','activity'];
+  var titles = { overview: 'Admin Overview', donors: 'Registered Donors', receivers: 'Registered Receivers', donations: 'All Donations', requests: 'All Requests', activity: 'Activity Log' };
+  document.querySelectorAll('.sidebar nav a[data-section]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault(); var s = a.dataset.section;
+      sections.forEach(function (x) { document.getElementById('sec-' + x).classList.toggle('hidden', x !== s); });
+      document.querySelectorAll('.sidebar nav a').forEach(function (x) { x.classList.remove('active'); }); a.classList.add('active');
+      document.getElementById('page-title').textContent = titles[s];
+      if (s === 'overview') loadOverview(); else loadList(s);
+    });
+  });
+
+  function statCard(v,l) { return '<div class="stat-card"><div class="value">' + UI.esc(v) + '</div><div class="label">' + UI.esc(l) + '</div></div>'; }
+
+  async function loadOverview() {
+    UI.loading(document.getElementById('stat-grid'));
+    try {
+      var d = await ZH.get('/api/admin/dashboard');
+      document.getElementById('mode-badge').textContent = d.demo ? 'Demo Mode' : 'Live Mode';
+      document.getElementById('mode-badge').className = 'badge ' + (d.demo ? 'badge-warning' : 'badge-success');
+      var keys = Object.keys(d).filter(function (k) { return k !== 'demo'; });
+      document.getElementById('stat-grid').innerHTML = keys.slice(0,8).map(function (k) {
+        return statCard(typeof d[k] === 'number' ? d[k] : (Array.isArray(d[k]) ? d[k].length : d[k]), k.replace(/_/g,' '));
+      }).join('');
+      document.getElementById('admin-summary').innerHTML = '<p class="muted">Use the sidebar to review users, donations, requests and the activity log. All figures come from the C++ REST API.</p>' +
+        '<div class="mt-3"><a href="../dsa-lab.html" class="btn btn-secondary">Open DSA Lab</a></div>';
+    } catch (e) { UI.showMessage(document.getElementById('global-msg'), e.message, 'error'); UI.empty(document.getElementById('stat-grid'), 'Could not load dashboard.'); }
+  }
+
+  async function loadList(type) {
+    var el = document.getElementById(type + '-list'); UI.loading(el);
+    try {
+      var d = await ZH.get('/api/admin/' + type); var a = Array.isArray(d) ? d : [];
+      if (!a.length) { UI.empty(el, 'No records found.'); return; }
+      var cols = Object.keys(a[0]).filter(function (k) { return k !== 'password_demo' && typeof a[0][k] !== 'object'; }).slice(0,8);
+      var h = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + UI.esc(c.replace(/_/g,' ')) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      a.forEach(function (row) {
+        h += '<tr>' + cols.map(function (c) {
+          var v = row[c];
+          if (c === 'status' || c === 'verification_status') return '<td>' + UI.badge(v) + '</td>';
+          if (c === 'created_at') return '<td>' + UI.fmtDate(v) + '</td>';
+          return '<td>' + UI.esc(typeof v === 'object' ? JSON.stringify(v) : v) + '</td>';
+        }).join('') + '</tr>';
+      });
+      el.innerHTML = h + '</tbody></table>';
+    } catch (e) { UI.empty(el, e.message); }
+  }
+
+  loadOverview();
+</script>
+</body>
+</html>

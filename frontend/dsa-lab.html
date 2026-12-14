@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DSA Lab — Zero Hunger</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container" style="display:flex;justify-content:space-between;align-items:center;width:100%">
+    <div class="logo">🌱 Zero Hunger · DSA Lab</div>
+    <div>
+      <a href="index.html" class="btn btn-secondary btn-sm">Home</a>
+      <a id="portal-link" href="index.html" class="btn btn-primary btn-sm">My Portal</a>
+    </div>
+  </div>
+</header>
+
+<main class="container" style="padding-top:32px;padding-bottom:60px">
+  <div class="alert alert-info">
+    This lab calls the <strong>C++ backend</strong> directly. Every algorithm runs in C++17 — the browser only sends input and displays the result, steps and complexity.
+  </div>
+  <div class="dsa-layout">
+    <aside class="dsa-menu">
+      <h3>Linear Structures</h3>
+      <button data-alg="linked-list" class="active">Linked List</button>
+      <button data-alg="queue">Queue</button>
+      <button data-alg="priority-queue">Priority Queue (Heap)</button>
+      <button data-alg="stack">Stack</button>
+      <h3>Hashing</h3>
+      <button data-alg="hash-table">Hash Table</button>
+      <h3>Sorting &amp; Searching</h3>
+      <button data-alg="sorting">Sorting</button>
+      <button data-alg="searching">Searching</button>
+      <h3>Graphs</h3>
+      <button data-alg="graph">Graph (BFS/DFS/Dijkstra)</button>
+    </aside>
+
+    <div>
+      <div class="card">
+        <h2 id="alg-title">Singly Linked List</h2>
+        <p id="alg-desc" class="muted" style="margin-bottom:20px">A linear collection of nodes where each node points to the next. Used in the project for managing lists of food items.</p>
+        <div id="operation-tabs" class="tabs"></div>
+        <form id="dsa-form"></form>
+      </div>
+      <div class="card">
+        <h2>Result</h2>
+        <div id="result-box"><div class="empty-state">Run an operation to see the result.</div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/common.js"></script>
+<script>
+  (function () {
+    var u = ZH.user();
+    if (u && ZH.token()) document.getElementById('portal-link').href = UI.roleHome(u.role);
+  })();
+
+  var ops = {
+    'linked-list': {
+      title: 'Singly Linked List', desc: 'A chain of nodes where each node stores a value and a pointer to the next node. Insert/delete at head is O(1); search and traversal are O(n).',
+      operations: {
+        insert: { label: 'Insert', fields: [
+          { id:'v', label:'Values (comma separated)', type:'text', value:'10,20,30', name:'values' },
+          { id:'value', label:'Value to insert', type:'number', value:'15', name:'value' },
+          { id:'position', label:'Position', type:'select', options:['back','front'], name:'position' }
+        ], parse: function(f){ var vals=f.v.split(',').map(Number).filter(function(x){return !isNaN(x)}); return { values: vals, value: Number(f.value), position: f.position }; } },
+        delete: { label: 'Delete', fields: [
+          { id:'v', label:'Values (comma separated)', type:'text', value:'10,20,30', name:'values' },
+          { id:'value', label:'Value to delete', type:'number', value:'20', name:'value' }
+        ], parse: function(f){ return { values: f.v.split(',').map(Number).filter(function(x){return !isNaN(x)}), value: Number(f.value) }; } },
+        search: { label: 'Search', fields: [
+          { id:'v', label:'Values (comma separated)', type:'text', value:'10,20,30', name:'values' },
+          { id:'value', label:'Value to find', type:'number', value:'20', name:'value' }
+        ], parse: function(f){ return { values: f.v.split(',').map(Number).filter(function(x){return !isNaN(x)}), value: Number(f.value) }; } },
+        display: { label: 'Traverse', fields: [
+          { id:'v', label:'Values (comma separated)', type:'text', value:'10,20,30', name:'values' }
+        ], parse: function(f){ return { values: f.v.split(',').map(Number).filter(function(x){return !isNaN(x)}) }; } }
+      }
+    },
+    queue: {
+      title: 'Queue (FIFO)', desc: 'First-In-First-Out structure used to process donation requests in arrival order. Enqueue and dequeue are both O(1).',
+      operations: {
+        enqueue: { label:'Enqueue', fields:[
+          { id:'v', label:'Values (comma separated)', type:'text', value:'req-1,req-2', name:'values' },
+          { id:'value', label:'New value', type:'text', value:'req-3', name:'value' }
+        ], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}), value:f.value }; } },
+        dequeue: { label:'Dequeue', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'req-1,req-2', name:'values' }], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}) }; } },
+        peek: { label:'Peek', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'req-1,req-2', name:'values' }], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}) }; } },
+        display: { label:'Display', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'req-1,req-2', name:'values' }], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}) }; } }
+      }
+    },
+    'priority-queue': {
+      title: 'Priority Queue (Binary Min-Heap)', desc: 'The smallest expiry time is always at the root, so the most urgent donation is extracted first. Insert/extract are O(log n).',
+      operations: {
+        insert: { label:'Insert', fields:[
+          { id:'donations', label:'Donations (id:minutes comma separated)', type:'text', value:'a:60,b:120', name:'donations' },
+          { id:'id', label:'New donation id', type:'text', value:'c', name:'id' },
+          { id:'minutes', label:'Minutes until expiry', type:'number', value:'30', name:'minutes_until_expiry' }
+        ], parse:function(f){ return { donations:parseDonations(f.donations), id:f.id, minutes_until_expiry:Number(f.minutes) }; } },
+        extract: { label:'Extract Most Urgent', fields:[{ id:'donations', label:'Donations (id:minutes)', type:'text', value:'a:60,b:15,c:120', name:'donations' }], parse:function(f){ return { donations:parseDonations(f.donations) }; } },
+        peek: { label:'Peek', fields:[{ id:'donations', label:'Donations (id:minutes)', type:'text', value:'a:60,b:15', name:'donations' }], parse:function(f){ return { donations:parseDonations(f.donations) }; } },
+        display: { label:'Display Heap', fields:[{ id:'donations', label:'Donations (id:minutes)', type:'text', value:'a:60,b:15,c:120', name:'donations' }], parse:function(f){ return { donations:parseDonations(f.donations) }; } }
+      }
+    },
+    stack: {
+      title: 'Stack (LIFO)', desc: 'Last-In-First-Out structure used to demonstrate reversible admin actions. Push/pop are O(1).',
+      operations: {
+        push: { label:'Push', fields:[
+          { id:'v', label:'Values (comma separated)', type:'text', value:'verify-donor-1,approve-request-2', name:'values' },
+          { id:'value', label:'New action', type:'text', value:'delete-donation-3', name:'value' }
+        ], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}), value:f.value }; } },
+        pop: { label:'Pop (Undo)', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'verify-donor-1,approve-request-2', name:'values' }], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}) }; } },
+        peek: { label:'Peek', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'verify-donor-1,approve-request-2', name:'values' }], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}) }; } },
+        display: { label:'Display', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'verify-donor-1,approve-request-2', name:'values' }], parse:function(f){ return { values:f.v.split(',').map(function(s){return s.trim()}) }; } }
+      }
+    },
+    'hash-table': {
+      title: 'Hash Table (Separate Chaining)', desc: 'Maps keys to values in buckets. Average lookup/insert/delete is O(1), worst case O(n). Used for quick user/record lookup.',
+      operations: {
+        insert: { label:'Insert / Update', fields:[
+          { id:'entries', label:'Entries (key=value comma separated)', type:'text', value:'donor-1=Ali,receiver-1=Ayesha', name:'entries' },
+          { id:'key', label:'Key', type:'text', value:'donor-2', name:'key' },
+          { id:'val', label:'Value', type:'text', value:'Sara', name:'value' }
+        ], parse:function(f){ return { entries:parseEntries(f.entries), key:f.key, value:f.val }; } },
+        search: { label:'Search', fields:[
+          { id:'entries', label:'Entries (key=value)', type:'text', value:'donor-1=Ali,receiver-1=Ayesha', name:'entries' },
+          { id:'key', label:'Key to find', type:'text', value:'donor-1', name:'key' }
+        ], parse:function(f){ return { entries:parseEntries(f.entries), key:f.key }; } },
+        delete: { label:'Delete', fields:[
+          { id:'entries', label:'Entries (key=value)', type:'text', value:'donor-1=Ali,receiver-1=Ayesha', name:'entries' },
+          { id:'key', label:'Key to delete', type:'text', value:'donor-1', name:'key' }
+        ], parse:function(f){ return { entries:parseEntries(f.entries), key:f.key }; } },
+        display: { label:'Display Buckets', fields:[{ id:'entries', label:'Entries (key=value)', type:'text', value:'donor-1=Ali,receiver-1=Ayesha', name:'entries' }], parse:function(f){ return { entries:parseEntries(f.entries) }; } }
+      }
+    },
+    sorting: {
+      title: 'Sorting Algorithms', desc: 'Merge sort and quick sort run in O(n log n) average time; insertion sort is O(n²) but simple. Sorting powers ranked recommendations.',
+      operations: {
+        merge: { label:'Merge Sort', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'42,10,75,23,5,88', name:'values' }], parse:function(f){ return { values:nums(f.v), algorithm:'merge' }; } },
+        quick: { label:'Quick Sort', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'42,10,75,23,5,88', name:'values' }], parse:function(f){ return { values:nums(f.v), algorithm:'quick' }; } },
+        insertion: { label:'Insertion Sort', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'42,10,75,23,5,88', name:'values' }], parse:function(f){ return { values:nums(f.v), algorithm:'insertion' }; } }
+      }
+    },
+    searching: {
+      title: 'Searching Algorithms', desc: 'Linear search checks each element O(n); binary search halves the range O(log n) but needs a sorted array.',
+      operations: {
+        linear: { label:'Linear Search', fields:[
+          { id:'v', label:'Values (comma separated)', type:'text', value:'42,10,75,23,5,88', name:'values' },
+          { id:'target', label:'Target', type:'number', value:'23', name:'target' }
+        ], parse:function(f){ return { values:nums(f.v), target:Number(f.target), algorithm:'linear' }; } },
+        binary: { label:'Binary Search', fields:[
+          { id:'v', label:'Values (comma separated)', type:'text', value:'5,10,23,42,75,88', name:'values' },
+          { id:'target', label:'Target', type:'number', value:'42', name:'target' }
+        ], parse:function(f){ return { values:nums(f.v), target:Number(f.target), algorithm:'binary' }; } }
+      }
+    },
+    graph: {
+      title: 'Graph Algorithms', desc: 'Cities and routes form a weighted graph. BFS/DFS explore in O(V+E); Dijkstra finds shortest paths in O((V+E) log V).',
+      operations: {
+        bfs: { label:'BFS', fields:[{ id:'start', label:'Start node', type:'text', value:'Islamabad', name:'start' }], parse:function(f){ return { start:f.start }; } },
+        dfs: { label:'DFS', fields:[{ id:'start', label:'Start node', type:'text', value:'Islamabad', name:'start' }], parse:function(f){ return { start:f.start }; } },
+        dijkstra: { label:'Dijkstra', fields:[
+          { id:'start', label:'Start node', type:'text', value:'Islamabad', name:'start' },
+          { id:'target', label:'Target node', type:'text', value:'Lahore', name:'target' }
+        ], parse:function(f){ return { start:f.start, target:f.target }; } },
+        display: { label:'Adjacency List', fields:[], parse:function(){ return {}; } }
+      }
+    }
+  };
+
+  function nums(s) { return s.split(',').map(Number).filter(function(x){return !isNaN(x)}); }
+  function parseDonations(s) { return s.split(',').filter(Boolean).map(function(x){ var p=x.split(':'); return { id:p[0].trim(), minutes_until_expiry:Number(p[1]||60) }; }); }
+  function parseEntries(s) { return s.split(',').filter(Boolean).map(function(x){ var p=x.split('='); return { key:p[0].trim(), value:(p[1]||'').trim() }; }); }
+
+  var currentAlg = 'linked-list', currentOp = null;
+  var menuBtns = Array.prototype.slice.call(document.querySelectorAll('.dsa-menu button'));
+
+  function selectAlg(alg) {
+    currentAlg = alg;
+    menuBtns.forEach(function(b){ b.classList.toggle('active', b.dataset.alg === alg); });
+    document.getElementById('alg-title').textContent = ops[alg].title;
+    document.getElementById('alg-desc').textContent = ops[alg].desc;
+    var tabs = document.getElementById('operation-tabs');
+    var names = Object.keys(ops[alg].operations);
+    tabs.innerHTML = names.map(function(n,i){ return '<button data-op="' + n + '" class="' + (i===0?'active':'') + '">' + ops[alg].operations[n].label + '</button>'; }).join('');
+    Array.prototype.slice.call(tabs.querySelectorAll('button')).forEach(function(b){
+      b.addEventListener('click', function(){
+        Array.prototype.slice.call(tabs.querySelectorAll('button')).forEach(function(x){x.classList.remove('active')}); b.classList.add('active');
+        renderForm(b.dataset.op);
+      });
+    });
+    renderForm(names[0]);
+  }
+
+  function renderForm(opName) {
+    currentOp = opName;
+    var def = ops[currentAlg].operations[opName];
+    var html = def.fields.map(function(f){
+      var id = 'dsa-' + f.id, v = f.value || '';
+      if (f.type === 'select') return '<div class="form-group"><label>' + UI.esc(f.label) + '</label><select id="' + id + '" class="form-control">' + f.options.map(function(o){return '<option>' + UI.esc(o) + '</option>'}).join('') + '</select></div>';
+      return '<div class="form-group"><label>' + UI.esc(f.label) + '</label><input id="' + id + '" type="' + f.type + '" class="form-control" value="' + UI.esc(v) + '"></div>';
+    }).join('');
+    html += '<button type="submit" class="btn btn-primary">▶ Run in C++</button>';
+    document.getElementById('dsa-form').innerHTML = html;
+  }
+
+  menuBtns.forEach(function(b){ b.addEventListener('click', function(){ selectAlg(b.dataset.alg); }); });
+
+  document.getElementById('dsa-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var def = ops[currentAlg].operations[currentOp];
+    var values = {};
+    def.fields.forEach(function(f){ values[f.id] = UI.val('dsa-' + f.id); });
+    var body = def.parse(values);
+    var path = '/api/dsa/' + currentAlg + '/' + currentOp;
+    var box = document.getElementById('result-box');
+    UI.loading(box);
+    try {
+      var r = await ZH.post(path, body);
+      var out = r.output || {};
+      var h = '<div class="alert alert-success">✅ Executed <strong>' + UI.esc(r.algorithm) + '</strong></div>';
+      h += '<div class="code-output">' + UI.esc(JSON.stringify(out, null, 2)) + '</div>';
+      h += '<div class="complexity-row"><span class="complexity-chip">⏱ Time: ' + UI.esc(r.time_complexity) + '</span><span class="complexity-chip">💾 Space: ' + UI.esc(r.space_complexity) + '</span></div>';
+      h += '<div class="card mt-3" style="box-shadow:none;background:var(--gray-50)"><strong>Steps</strong><p class="mt-2">' + UI.esc(r.steps) + '</p></div>';
+      h += '<details class="mt-3"><summary style="cursor:pointer">Input sent to C++</summary><div class="code-output mt-2">' + UI.esc(JSON.stringify(r.input, null, 2)) + '</div></details>';
+      box.innerHTML = h;
+    } catch (err) { box.innerHTML = UI.alert(err.message, 'error'); }
+  });
+
+  selectAlg('linked-list');
+</script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Donor Portal — Zero Hunger</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">🌱 Zero Hunger</div>
+    <nav>
+      <a href="#" class="active" data-section="overview">📊 Overview</a>
+      <a href="#" data-section="donations">🍽️ My Donations</a>
+      <a href="#" data-section="add">➕ Post Food</a>
+      <a href="#" data-section="requests">📨 Requests</a>
+      <a href="../dsa-lab.html">🧪 DSA Lab</a>
+    </nav>
+    <div class="user-box">
+      <strong id="user-name">—</strong>
+      <span id="user-role" class="muted">—</span>
+      <button class="btn btn-secondary btn-sm mt-2" onclick="doLogout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <h1 id="page-title">Donor Overview</h1>
+      <span id="mode-badge" class="badge badge-info">—</span>
+    </div>
+    <div id="global-msg"></div>
+
+    <!-- OVERVIEW -->
+    <section id="sec-overview">
+      <div class="grid grid-4" id="stat-grid"></div>
+      <div class="card mt-4">
+        <h2>Recent Donations</h2>
+        <div id="overview-donations" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- MY DONATIONS -->
+    <section id="sec-donations" class="hidden">
+      <div class="card">
+        <h2>My Donations</h2>
+        <div id="donations-list" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- POST FOOD -->
+    <section id="sec-add" class="hidden">
+      <div class="card" style="max-width:700px">
+        <h2>Post Surplus Food</h2>
+        <form id="add-form">
+          <div class="form-row">
+            <div class="form-group"><label>Food name</label><input id="f-name" class="form-control" required placeholder="e.g. Cooked rice"></div>
+            <div class="form-group"><label>Category</label>
+              <select id="f-category" class="form-control">
+                <option value="grains">Grains &amp; Cereals</option>
+                <option value="cooked_meals">Cooked Meals</option>
+                <option value="bakery">Bakery</option>
+                <option value="fruits_vegetables">Fruits &amp; Vegetables</option>
+                <option value="dairy">Dairy</option>
+                <option value="packaged">Packaged Food</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Quantity</label><input id="f-qty" type="number" min="0.1" step="0.1" class="form-control" required></div>
+            <div class="form-group"><label>Unit</label>
+              <select id="f-unit" class="form-control"><option>kg</option><option>litres</option><option>pieces</option><option>boxes</option></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>City</label><input id="f-city" class="form-control" value="Islamabad" required></div>
+            <div class="form-group"><label>Collection address</label><input id="f-address" class="form-control" required></div>
+          </div>
+          <div class="form-group"><label>Safe collection deadline (UTC)</label><input id="f-deadline" type="datetime-local" class="form-control" required></div>
+          <div class="form-group"><label>Notes (optional)</label><textarea id="f-notes" class="form-control"></textarea></div>
+          <div class="form-group checkbox-row"><input type="checkbox" id="f-safety"><label for="f-safety">I confirm this food is safe to consume</label></div>
+          <div class="form-group">
+            <label for="f-photo">Photo (optional, max 5 MB)</label>
+            <input type="file" id="f-photo" accept="image/*" class="form-control">
+            <button type="button" class="btn btn-secondary btn-sm mt-2" onclick="uploadPhoto()">Upload Photo</button>
+            <span id="photo-status" class="muted" style="margin-left:8px"></span>
+          </div>
+          <button type="submit" class="btn btn-primary">Publish Donation</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- REQUESTS -->
+    <section id="sec-requests" class="hidden">
+      <div class="card">
+        <h2>Incoming Requests</h2>
+        <div id="requests-list" class="table-wrap"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/common.js"></script>
+<script>
+  if (!ZH.requireRole('donor')) throw new Error('Not authorized');
+
+  document.getElementById('user-name').textContent = ZH.user().full_name || ZH.user().email;
+  document.getElementById('user-role').textContent = 'Donor';
+
+  async function doLogout() { await ZH.logout(); location.href = '../index.html'; }
+
+  var sections = ['overview','donations','add','requests'];
+  document.querySelectorAll('.sidebar nav a[data-section]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var s = a.dataset.section;
+      sections.forEach(function (x) { document.getElementById('sec-' + x).classList.toggle('hidden', x !== s); });
+      document.querySelectorAll('.sidebar nav a').forEach(function (x) { x.classList.remove('active'); });
+      a.classList.add('active');
+      document.getElementById('page-title').textContent = {
+        overview: 'Donor Overview', donations: 'My Donations', add: 'Post Surplus Food', requests: 'Incoming Requests'
+      }[s];
+      if (s === 'overview') loadOverview();
+      if (s === 'donations') loadDonations();
+      if (s === 'requests') loadRequests();
+    });
+  });
+
+  function statCard(value, label) { return '<div class="stat-card"><div class="value">' + UI.esc(value) + '</div><div class="label">' + UI.esc(label) + '</div></div>'; }
+
+  function donationTable(items, emptyMsg) {
+    if (!items || !items.length) return '<div class="empty-state">' + UI.esc(emptyMsg || 'No donations yet.') + '</div>';
+    var h = '<table><thead><tr><th>Food</th><th>Category</th><th>Quantity</th><th>City</th><th>Status</th><th>Deadline</th><th></th></tr></thead><tbody>';
+    items.forEach(function (d) {
+      h += '<tr><td><strong>' + UI.esc(d.food_name) + '</strong></td><td>' + UI.esc(d.category) + '</td><td>' + UI.esc(d.remaining_quantity != null ? d.remaining_quantity : d.quantity) + ' ' + UI.esc(d.unit || '') + '</td><td>' + UI.esc(d.city) + '</td><td>' + UI.badge(d.status) + '</td><td>' + UI.fmtDate(d.safe_collection_deadline) + '</td><td>';
+      if (d.status === 'available' || d.status === 'partially_reserved') h += '<button class="btn btn-danger btn-sm" onclick="deleteDonation(\'' + UI.esc(d.id) + '\')">Delete</button>';
+      h += '</td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+
+  async function loadOverview() {
+    UI.loading(document.getElementById('stat-grid'));
+    try {
+      var d = await ZH.get('/api/donor/dashboard');
+      document.getElementById('mode-badge').textContent = d.demo ? 'Demo Mode' : 'Live Mode';
+      document.getElementById('mode-badge').className = 'badge ' + (d.demo ? 'badge-warning' : 'badge-success');
+      document.getElementById('stat-grid').innerHTML =
+        statCard(d.total_donations, 'Total Donations') + statCard(d.active_donations, 'Active') +
+        statCard(d.pending_requests, 'Pending Requests') + statCard(d.approved_requests, 'Approved Requests') +
+        statCard(d.completed_donations, 'Completed') + statCard(d.total_food_distributed, 'Total Qty Distributed') +
+        statCard(d.requests ? d.requests.length : 0, 'All Requests') + statCard(new Set((d.recent_donations || []).map(function(x){return x.city})).size, 'Cities Served');
+      document.getElementById('overview-donations').innerHTML = donationTable(d.recent_donations, 'No donations posted yet. Post your first one!');
+    } catch (e) { UI.showMessage(document.getElementById('global-msg'), e.message, 'error'); UI.empty(document.getElementById('stat-grid'), 'Could not load dashboard.'); }
+  }
+
+  async function loadDonations() {
+    UI.loading(document.getElementById('donations-list'));
+    try { var d = await ZH.get('/api/donations/my'); document.getElementById('donations-list').innerHTML = donationTable(d, 'You have not posted any donations.'); }
+    catch (e) { UI.empty(document.getElementById('donations-list'), e.message); }
+  }
+
+  async function loadRequests() {
+    UI.loading(document.getElementById('requests-list'));
+    try {
+      var d = await ZH.get('/api/donor/dashboard');
+      var reqs = d.requests || [];
+      if (!reqs.length) { UI.empty(document.getElementById('requests-list'), 'No incoming requests yet.'); return; }
+      var h = '<table><thead><tr><th>ID</th><th>Donation</th><th>Quantity</th><th>Status</th><th>Date</th><th>Action</th></tr></thead><tbody>';
+      reqs.forEach(function (r) {
+        h += '<tr><td>' + UI.esc(r.id) + '</td><td>' + UI.esc(r.donation_id || r.food_name || '—') + '</td><td>' + UI.esc(r.requested_quantity) + '</td><td>' + UI.badge(r.status) + '</td><td>' + UI.fmtDate(r.created_at) + '</td><td>';
+        if (r.status === 'pending') h += '<button class="btn btn-primary btn-sm" onclick="actRequest(\'' + UI.esc(r.id) + '\',\'approve\')">Approve</button> <button class="btn btn-secondary btn-sm" onclick="actRequest(\'' + UI.esc(r.id) + '\',\'reject\')">Reject</button>';
+        h += '</td></tr>';
+      });
+      document.getElementById('requests-list').innerHTML = h + '</tbody></table>';
+    } catch (e) { UI.empty(document.getElementById('requests-list'), e.message); }
+  }
+
+  async function actRequest(id, action) {
+    var body = action === 'reject' ? { reason: 'Not available' } : {};
+    try {
+      await ZH.put('/api/requests/' + encodeURIComponent(id) + '/' + action, body);
+      UI.showMessage(document.getElementById('global-msg'), 'Request ' + action + 'd.', 'success');
+      loadRequests(); loadOverview();
+    } catch (e) { UI.showMessage(document.getElementById('global-msg'), e.message, 'error'); }
+  }
+
+  async function uploadPhoto() {
+    var input = document.getElementById('f-photo'), status = document.getElementById('photo-status');
+    if (!input.files || !input.files[0]) { status.textContent = 'Choose a file first.'; return; }
+    var file = input.files[0];
+    if (file.size > 5 * 1024 * 1024) { status.textContent = 'File too large (max 5 MB).'; return; }
+    status.textContent = 'Uploading…';
+    try {
+      var dataUrl = await new Promise(function (resolve, reject) {
+        var reader = new FileReader(); reader.onload = function () { resolve(reader.result); }; reader.onerror = reject; reader.readAsDataURL(file);
+      });
+      var base64 = dataUrl.split(',')[1];
+      var r = await ZH.post('/api/upload', { file_name: file.name, content_type: file.type, base64: base64 });
+      status.textContent = r.demo ? 'Demo: ' + r.message : 'Uploaded: ' + r.url;
+      status.style.color = 'var(--green-700)';
+    } catch (e) { status.textContent = 'Upload failed: ' + e.message; status.style.color = 'var(--red-500)'; }
+  }
+
+  async function deleteDonation(id) {
+    if (!confirm('Delete this donation?')) return;
+    try { await ZH.del('/api/donations/' + encodeURIComponent(id)); UI.showMessage(document.getElementById('global-msg'), 'Donation deleted.', 'success'); loadOverview(); loadDonations(); }
+    catch (e) { UI.showMessage(document.getElementById('global-msg'), e.message, 'error'); }
+  }
+
+  document.getElementById('add-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!UI.checked('f-safety')) { UI.showMessage(document.getElementById('global-msg'), 'Please confirm food safety.', 'error'); return; }
+    var dl = document.getElementById('f-deadline').value;
+    if (dl) dl = new Date(dl).toISOString();
+    var body = {
+      food_name: UI.val('f-name'), category: UI.val('f-category'), quantity: parseFloat(UI.val('f-qty')),
+      unit: UI.val('f-unit'), city: UI.val('f-city'), address: UI.val('f-address'),
+      safe_collection_deadline: dl, notes: UI.val('f-notes'), food_safety_confirmed: true
+    };
+    try {
+      await ZH.post('/api/donations', body);
+      UI.showMessage(document.getElementById('global-msg'), 'Donation published successfully!', 'success');
+      e.target.reset(); document.getElementById('f-city').value = 'Islamabad';
+      loadOverview();
+    } catch (err) { UI.showMessage(document.getElementById('global-msg'), err.message, 'error'); }
+  });
+
+  // Default deadline = 24h from now
+  (function () { var d = new Date(Date.now() + 24 * 3600 * 1000); document.getElementById('f-deadline').value = d.toISOString().slice(0,16); })();
+  loadOverview();
+</script>
+</body>
+</html>

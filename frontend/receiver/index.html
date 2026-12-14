@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Receiver Portal — Zero Hunger</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">🌱 Zero Hunger</div>
+    <nav>
+      <a href="#" class="active" data-section="overview">📊 Overview</a>
+      <a href="#" data-section="browse">🍲 Browse Food</a>
+      <a href="#" data-section="requests">📨 My Requests</a>
+      <a href="../dsa-lab.html">🧪 DSA Lab</a>
+    </nav>
+    <div class="user-box">
+      <strong id="user-name">—</strong>
+      <span id="user-role" class="muted">—</span>
+      <button class="btn btn-secondary btn-sm mt-2" onclick="doLogout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <h1 id="page-title">Receiver Overview</h1>
+      <span id="mode-badge" class="badge badge-info">—</span>
+    </div>
+    <div id="global-msg"></div>
+
+    <section id="sec-overview">
+      <div class="grid grid-4" id="stat-grid"></div>
+      <div class="card mt-4"><h2>My Recent Requests</h2><div id="overview-requests" class="table-wrap"></div></div>
+    </section>
+
+    <section id="sec-browse" class="hidden">
+      <div class="card">
+        <h2>Available Food</h2>
+        <p class="muted" style="margin-bottom:16px">Use filters to get smarter recommendations ranked by our C++ matching algorithm.</p>
+        <div class="form-row" style="margin-bottom:16px">
+          <div class="form-group"><label>Category</label>
+            <select id="filter-category" class="form-control">
+              <option value="">All</option><option value="grains">Grains &amp; Cereals</option><option value="cooked_meals">Cooked Meals</option>
+              <option value="bakery">Bakery</option><option value="fruits_vegetables">Fruits &amp; Vegetables</option>
+              <option value="dairy">Dairy</option><option value="packaged">Packaged Food</option>
+            </select>
+          </div>
+          <div class="form-group"><label>City</label><input id="filter-city" class="form-control" placeholder="e.g. Islamabad"></div>
+          <div class="form-group"><label>Needed quantity</label><input id="filter-qty" type="number" min="0" step="0.5" class="form-control" placeholder="e.g. 5"></div>
+        </div>
+        <button class="btn btn-primary" onclick="loadRecommendations()">🔍 Get Recommendations</button>
+        <button class="btn btn-secondary" onclick="loadBrowse()">Show All</button>
+        <div id="browse-list" class="mt-4"></div>
+      </div>
+    </section>
+
+    <section id="sec-requests" class="hidden">
+      <div class="card"><h2>My Requests</h2><div id="requests-list" class="table-wrap"></div></div>
+    </section>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/common.js"></script>
+<script>
+  if (!ZH.requireRole('receiver')) throw new Error('Not authorized');
+  document.getElementById('user-name').textContent = ZH.user().full_name || ZH.user().email;
+  document.getElementById('user-role').textContent = 'Receiver';
+  async function doLogout() { await ZH.logout(); location.href = '../index.html'; }
+
+  var sections = ['overview','browse','requests'];
+  document.querySelectorAll('.sidebar nav a[data-section]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault(); var s = a.dataset.section;
+      sections.forEach(function (x) { document.getElementById('sec-' + x).classList.toggle('hidden', x !== s); });
+      document.querySelectorAll('.sidebar nav a').forEach(function (x) { x.classList.remove('active'); }); a.classList.add('active');
+      document.getElementById('page-title').textContent = { overview: 'Receiver Overview', browse: 'Browse Available Food', requests: 'My Requests' }[s];
+      if (s === 'overview') loadOverview(); if (s === 'browse') loadBrowse(); if (s === 'requests') loadMyRequests();
+    });
+  });
+
+  function statCard(v,l) { return '<div class="stat-card"><div class="value">' + UI.esc(v) + '</div><div class="label">' + UI.esc(l) + '</div></div>'; }
+  function reqTable(items, emptyMsg) {
+    if (!items || !items.length) return '<div class="empty-state">' + UI.esc(emptyMsg || 'No requests yet.') + '</div>';
+    var h = '<table><thead><tr><th>ID</th><th>Donation</th><th>Requested</th><th>Approved</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>';
+    items.forEach(function (r) {
+      h += '<tr><td>' + UI.esc(r.id) + '</td><td>' + UI.esc(r.donation_id || r.food_name || '—') + '</td><td>' + UI.esc(r.requested_quantity) + '</td><td>' + UI.esc(r.approved_quantity || '—') + '</td><td>' + UI.badge(r.status) + '</td><td>' + UI.fmtDate(r.created_at) + '</td><td>';
+      if (r.status === 'approved') h += '<button class="btn btn-primary btn-sm" onclick="collect(\'' + UI.esc(r.id) + '\')">Confirm Collection</button>';
+      h += '</td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+
+  async function loadOverview() {
+    UI.loading(document.getElementById('stat-grid'));
+    try {
+      var d = await ZH.get('/api/receiver/dashboard');
+      document.getElementById('mode-badge').textContent = d.demo ? 'Demo Mode' : 'Live Mode';
+      document.getElementById('mode-badge').className = 'badge ' + (d.demo ? 'badge-warning' : 'badge-success');
+      document.getElementById('stat-grid').innerHTML =
+        statCard(d.available_donations, 'Available Donations') + statCard(d.submitted_requests, 'Submitted') +
+        statCard(d.approved_requests, 'Approved') + statCard(d.rejected_requests, 'Rejected') +
+        statCard(d.completed_collections, 'Collections') + statCard(d.total_food_received, 'Total Food Received') +
+        statCard((d.requests||[]).length, 'All Requests') + statCard('C++', 'Matching Engine');
+      document.getElementById('overview-requests').innerHTML = reqTable(d.requests, 'No requests yet. Browse food to get started!');
+    } catch (e) { UI.showMessage(document.getElementById('global-msg'), e.message, 'error'); UI.empty(document.getElementById('stat-grid'), 'Could not load dashboard.'); }
+  }
+
+  function browseCard(d) {
+    var score = d.match_score != null ? '<span class="badge badge-success">Match ' + Number(d.match_score).toFixed(2) + '</span>' : '';
+    return '<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div>' +
+      '<h3>' + UI.esc(d.food_name) + ' ' + score + '</h3>' +
+      '<p class="muted">' + UI.esc(d.category) + ' · ' + UI.esc(d.city) + ' · ' + UI.esc(d.address || '') + '</p>' +
+      '<p><strong>' + UI.esc(d.remaining_quantity != null ? d.remaining_quantity : d.quantity) + ' ' + UI.esc(d.unit || '') + '</strong> available · Deadline ' + UI.fmtDate(d.safe_collection_deadline) + '</p>' +
+      '</div><button class="btn btn-primary" onclick="openRequestModal(\'' + UI.esc(d.id) + '\',\'' + UI.esc(d.food_name) + '\',' + (d.remaining_quantity || d.quantity || 1) + ')">Request</button></div></div>';
+  }
+
+  async function loadBrowse() {
+    UI.loading(document.getElementById('browse-list'));
+    try { var d = await ZH.get('/api/donations'); var a = Array.isArray(d) ? d : [];
+      document.getElementById('browse-list').innerHTML = a.filter(function(x){return x.status==='available'||x.status==='partially_reserved'}).map(browseCard).join('') || '<div class="empty-state">No food available right now.</div>';
+    } catch (e) { UI.empty(document.getElementById('browse-list'), e.message); }
+  }
+
+  async function loadRecommendations() {
+    var cat = UI.val('filter-category'), city = UI.val('filter-city'), qty = UI.val('filter-qty');
+    var qs = '?category=' + encodeURIComponent(cat) + '&city=' + encodeURIComponent(city) + '&quantity=' + encodeURIComponent(qty || '0');
+    UI.loading(document.getElementById('browse-list'));
+    try { var d = await ZH.get('/api/recommendations' + qs); var a = d.recommendations || [];
+      document.getElementById('browse-list').innerHTML = '<div class="alert alert-info">Ranked by C++ weighted score: category 30%, location 25%, expiry urgency 25%, quantity 20%. Time complexity: ' + UI.esc(d.time_complexity) + '.</div>' + (a.map(browseCard).join('') || '<div class="empty-state">No matches found. Try different filters.</div>');
+    } catch (e) { UI.empty(document.getElementById('browse-list'), e.message); }
+  }
+
+  async function loadMyRequests() {
+    UI.loading(document.getElementById('requests-list'));
+    try { var d = await ZH.get('/api/requests/my'); document.getElementById('requests-list').innerHTML = reqTable(d, 'You have not submitted any requests.'); }
+    catch (e) { UI.empty(document.getElementById('requests-list'), e.message); }
+  }
+
+  function openRequestModal(id, name, maxQty) {
+    var qty = prompt('How much of "' + name + '" do you need? (max ' + maxQty + ')', '1');
+    if (qty === null) return;
+    qty = parseFloat(qty); if (!qty || qty <= 0) { alert('Enter a valid quantity.'); return; }
+    var msg = prompt('Message to the donor (optional):', '');
+    submitRequest(id, qty, msg || '');
+  }
+
+  async function submitRequest(id, qty, message) {
+    try {
+      await ZH.post('/api/requests', { donation_id: id, requested_quantity: qty, message: message });
+      UI.showMessage(document.getElementById('global-msg'), 'Request submitted successfully!', 'success');
+      loadOverview(); loadMyRequests();
+    } catch (e) { UI.showMessage(document.getElementById('global-msg'), e.message, 'error'); }
+  }
+
+  async function collect(id) {
+    if (!confirm('Confirm that you collected this food?')) return;
+    try { await ZH.post('/api/requests/' + encodeURIComponent(id) + '/confirm-collection', {});
+      UI.showMessage(document.getElementById('global-msg'), 'Collection confirmed. Thank you!', 'success'); loadOverview(); loadMyRequests();
+    } catch (e) { UI.showMessage(document.getElementById('global-msg'), e.message, 'error'); }
+  }
+
+  loadOverview();
+</script>
+</body>
+</html>

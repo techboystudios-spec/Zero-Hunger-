@@ -1,0 +1,27 @@
+﻿# Secrets / local config
+.env
+.env.local
+*.env
+
+# Build
+build/
+cmake-build-*/
+out/
+CMakeCache.txt
+CMakeFiles/
+*.exe
+*.obj
+*.o
+*.a
+
+# IDE/OS
+.vscode/
+.vs/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Node (not used, but ignore if accidental)
+node_modules/
