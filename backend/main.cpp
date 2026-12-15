@@ -28,9 +28,16 @@ int main(int argc, char** argv) {
     zh::registerDonorRoutes(app, ctx);
     zh::registerReceiverRoutes(app, ctx);
     zh::registerDsaRoutes(app, ctx);
-    int port = zh::Env::getInt("APP_PORT", 8080);
+   int port = zh::Env::getInt(
+    "PORT",
+    zh::Env::getInt("APP_PORT", 8080)
+);
     std::cout << "Listening on http://localhost:" << port << "\n";
-    app.port(port).multithreaded().run();
+app.bindaddr("0.0.0.0")
+   .port(port)
+   .multithreaded()
+   .run();
+    
     curl_global_cleanup();
     return 0;
 }
