@@ -458,7 +458,7 @@
     if (!host) return;
     host.innerHTML = items.length
       ? '<div class="item-grid">' + items.map(function (d) {
-        var img = d.image_url ? '<img src="' + esc(d.image_url) + '" alt="">' : '<div style="height:150px;display:grid;place-items:center;color:var(--teal)">' + UI.icon('leaf') + '</div>';
+        var img = d.image_url ? '<img src="' + esc(d.image_url) + '" alt="Photo of ' + esc(d.food_name || 'donated food') + '" width="600" height="300" loading="lazy">' : '<div style="height:150px;display:grid;place-items:center;color:var(--teal)">' + UI.icon('leaf') + '</div>';
         return '<article class="item-card">' + img + '<div class="item-body">' +
           '<h4>' + esc(d.food_name) + (d.match_score ? ' <span class="badge badge-success">Match ' + Number(d.match_score).toFixed(2) + '</span>' : '') + '</h4>' +
           '<p>' + esc(catLabel(d.category)) + ' · ' + esc(d.city || '—') + '</p>' +

@@ -20,6 +20,12 @@ If you do not configure a proxy, the frontend can call a separate backend origin
 3. Build command: **none**. Output directory: the root of `frontend/`.
 4. Deploy.
 
+> The root `vercel.json` in this repository is only for deployments made from the
+> repository root. If you set Root Directory to `frontend/`, Vercel uses
+> `frontend/vercel.json` instead. Never use a catch-all rewrite that sends
+> `/css/*`, `/js/*` or `/assets/*` to `index.html`; that makes the browser
+> receive HTML instead of CSS/JS/images and produces an unstyled page.
+
 The public URL serves `/index.html` automatically. Dashboards are internal hash routes:
 
 - `/app.html#/donor/overview`

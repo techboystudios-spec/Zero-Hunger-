@@ -27,7 +27,13 @@
             <button class="btn btn-outline" data-auth="register" data-role="receiver">Find Food <span data-icon="arrow"></span></button>
           </div>
           <div class="hero-proof">
-            <div class="avatar-stack"><span>ZH</span><span>+1</span><span>+5</span></div>
+            <div class="avatar-stack" aria-label="Community members sharing food">
+              <span class="av av-1" aria-hidden="true">Z</span>
+              <span class="av av-2" aria-hidden="true">H</span>
+              <span class="av av-3" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+              </span>
+            </div>
             <p><strong>Built for real community impact</strong><br>Secure, reliable, and easy to use for donors and receivers.</p>
           </div>
         </div>
@@ -58,7 +64,7 @@
         </div>
         <div class="category-grid">
           <article class="category-card fade-up">
-            <img class="cat-img" src="/assets/category-restaurant.jpg" alt="Food prepared in a restaurant kitchen" loading="lazy">
+            <img class="cat-img" src="/assets/category-restaurant.jpg" alt="Food prepared in a restaurant kitchen" width="640" height="380" loading="lazy">
             <div class="cat-body">
               <span class="cat-index">01 · Food businesses</span>
               <h3>Restaurant &amp; Hotel Donations</h3>
@@ -67,7 +73,7 @@
             <div class="cat-bar"></div>
           </article>
           <article class="category-card fade-up">
-            <img class="cat-img" src="/assets/category-bakery.jpg" alt="Fresh bread and bakery products" loading="lazy">
+            <img class="cat-img" src="/assets/category-bakery.jpg" alt="Fresh bread and bakery products" width="640" height="380" loading="lazy">
             <div class="cat-body">
               <span class="cat-index">02 · Retail &amp; bakeries</span>
               <h3>Grocery &amp; Bakery Donations</h3>
@@ -76,7 +82,7 @@
             <div class="cat-bar"></div>
           </article>
           <article class="category-card fade-up">
-            <img class="cat-img" src="/assets/category-community.jpg" alt="Community members sharing food" loading="lazy">
+            <img class="cat-img" src="/assets/category-community.jpg" alt="Community members sharing food" width="640" height="380" loading="lazy">
             <div class="cat-body">
               <span class="cat-index">03 · Households</span>
               <h3>Community Food Donations</h3>
@@ -113,10 +119,10 @@
           <p class="section-sub">These figures are loaded from the C++ API and Supabase database. An empty database shows zero — never invented numbers.</p>
         </div>
         <div class="stats-grid" id="public-stats">
-          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
-          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
-          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
-          <div class="stat-card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:16px"></div></div>
+          <div class="stat-card"><div class="stat-icon" style="color:var(--teal-dark)"></div><div class="stat-value">0</div><div class="stat-label">Donations listed</div></div>
+          <div class="stat-card"><div class="stat-icon" style="color:var(--green-dark);background:rgba(40,199,141,.13)"></div><div class="stat-value">0</div><div class="stat-label">Available right now</div></div>
+          <div class="stat-card"><div class="stat-icon" style="color:var(--orange-dark);background:rgba(243,106,69,.12)"></div><div class="stat-value">0</div><div class="stat-label">Handovers completed</div></div>
+          <div class="stat-card"><div class="stat-icon" style="color:var(--teal-dark)"></div><div class="stat-value">0</div><div class="stat-label">Verified community members</div></div>
         </div>
         <p class="stat-note" id="stats-note">Loading live impact figures…</p>
       </div>

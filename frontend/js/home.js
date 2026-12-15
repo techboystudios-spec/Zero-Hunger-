@@ -43,7 +43,7 @@
 
   function donationCard(d) {
     var img = d.image_url
-      ? '<img src="' + UI.esc(d.image_url) + '" alt="" loading="lazy">'
+      ? '<img src="' + UI.esc(d.image_url) + '" alt="Photo of ' + UI.esc(d.food_name || 'donated food') + '" width="600" height="338" loading="lazy">'
       : '<div style="display:grid;place-items:center;height:100%">' + UI.icon('leaf') + '</div>';
     var qty = d.remaining_quantity != null ? d.remaining_quantity : d.quantity;
     return '<article class="donation-card fade-up">' +
