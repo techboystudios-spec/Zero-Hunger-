@@ -156,7 +156,7 @@
     var items = APP_NAV[role] || [];
     host.innerHTML = '<a href="/index.html" class="brand"><span class="brand-mark">' + icon('leaf') + '</span><span>Zero Hunger<span class="brand-sub">' + esc(role) + ' workspace</span></span></a>' +
       '<div class="sidebar-label">Workspace</div><nav class="sidebar-nav">' + items.map(function (it) {
-        var href = it[0] === 'dsa' ? '/dsa-lab.html' : '#/' + it[0];
+        var href = it[0] === 'dsa' ? '/dsa-lab.html' : '#/' + role + '/' + it[0];
         return '<a href="' + href + '" class="' + (it[0] === active ? 'active' : '') + '">' + icon(it[2]) + '<span>' + it[1] + '</span></a>';
       }).join('') + '</nav><div class="sidebar-foot"><div class="user-chip"><div class="user-avatar">' + esc((u.full_name || u.email || 'U').charAt(0).toUpperCase()) + '</div><div><strong>' + esc(u.full_name || u.email || 'User') + '</strong><span>' + esc(role) + '</span></div></div>' +
       '<button class="btn btn-outline btn-block btn-sm" onclick="doLogout()">' + icon('logout') + ' Sign out</button></div></div>';

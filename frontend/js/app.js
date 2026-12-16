@@ -677,12 +677,24 @@
 
   function renderRoute() {
     var parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-    var role = parts[0] || currentRole;
-    if (!TITLES[role]) { location.replace('/index.html'); return; }
+    var role = parts[0] || (currentUser && currentUser.role) || currentRole;
+    // Tolerate legacy/malformed hashes like #/donations by prefixing the real role.
+    if (!TITLES[role] && currentUser && TITLES[currentUser.role] && TITLES[currentUser.role][role]) {
+      location.replace('#/' + currentUser.role + '/' + role);
+      return;
+    }
+    if (!TITLES[role]) {
+      if (currentUser && TITLES[currentUser.role]) { location.replace(ZH.homeFor(currentUser.role)); return; }
+      location.replace('/index.html');
+      return;
+    }
     if (currentUser && role !== currentUser.role) { location.replace(ZH.homeFor(currentUser.role)); return; }
     currentRole = role;
     currentSection = parts[1] || 'overview';
-    if (!TITLES[role][currentSection]) currentSection = 'overview';
+    if (!TITLES[role][currentSection]) {
+      // Tolerate #/donor/<unknown> or section placed in role slot already handled above.
+      currentSection = 'overview';
+    }
     var t = TITLES[role][currentSection];
     qs('page-title').textContent = t[0];
     qs('page-subtitle').textContent = t[1];

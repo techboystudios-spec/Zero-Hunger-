@@ -83,6 +83,24 @@
     return Array.isArray(rows) ? rows[0] : (rows && rows.id ? rows : null);
   }
 
+  async function sbEnsureRoleRow(u, accessToken) {
+    if (!u || !u.id || !u.role) return;
+    var t = accessToken || token();
+    try {
+      if (u.role === 'donor') {
+        var r = await sbFetch('/rest/v1/donors?select=id&id=eq.' + encodeURIComponent(u.id) + '&limit=1', { accessToken: t });
+        if (!(Array.isArray(r) && r[0])) {
+          await sbFetch('/rest/v1/donors', { method: 'POST', accessToken: t, prefer: 'return=minimal', body: { id: u.id, business_name: u.full_name || u.email || 'Donor', owner_name: u.full_name || '', business_category: 'Other', business_description: '' } });
+        }
+      } else if (u.role === 'receiver') {
+        var r2 = await sbFetch('/rest/v1/receivers?select=id&id=eq.' + encodeURIComponent(u.id) + '&limit=1', { accessToken: t });
+        if (!(Array.isArray(r2) && r2[0])) {
+          await sbFetch('/rest/v1/receivers', { method: 'POST', accessToken: t, prefer: 'return=minimal', body: { id: u.id, organization_name: u.full_name || u.email || 'Receiver', contact_person: u.full_name || '', receiver_type: 'Other', description: '' } });
+        }
+      }
+    } catch (e) { /* best effort; actual operation will surface a clear error if still missing */ }
+  }
+
   async function sbEnsureProfile(accessToken, userId, email, requestedRole, fullName) {
     var profile = await sbGetProfile(accessToken, userId);
     if (profile && profile.role) return profile;
@@ -184,6 +202,7 @@
       if (!profile) { clearSession(); return null; }
       var merged = Object.assign({}, user() || {}, { id: u.id, email: u.email || profile.email || '', role: profile.role, full_name: profile.full_name, city: profile.city, is_verified: !!profile.is_verified, verification_status: profile.verification_status || 'pending', demo: false });
       setUser(merged);
+      await sbEnsureRoleRow(merged, t);
       return merged;
     } catch (e) { clearSession(); return null; }
   }
@@ -285,7 +304,7 @@
     var row = {
       donor_id: u.id,
       food_name: body.food_name || '',
-      category: (body.category || '').toLowerCase().replace(/ /g,'_'),
+      category: body.category || '',
       description: body.description || null,
       quantity: Number(body.quantity || 0),
       remaining_quantity: Number(body.quantity || 0),
@@ -297,6 +316,9 @@
       image_url: body.image_url || null,
       allergen_information: body.allergen_information || null,
       storage_requirements: body.storage_requirements || null,
+      food_condition: body.food_condition || null,
+      pickup_time: body.pickup_time || null,
+      instructions: body.instructions || null,
       is_vegetarian: !!body.is_vegetarian,
       food_safety_confirmed: !!body.food_safety_confirmed,
       status: 'available'
@@ -307,8 +329,7 @@
 
   async function sbUpdateDonation(id, body) {
     needAuth();
-    var allowed = pick(body, ['food_name','category','description','quantity','remaining_quantity','quantity_unit','preparation_time','safe_collection_deadline','pickup_address','city','image_url','allergen_information','storage_requirements','is_vegetarian','food_safety_confirmed','status']);
-    if (allowed.category) allowed.category = String(allowed.category).toLowerCase().replace(/ /g,'_');
+    var allowed = pick(body, ['food_name','category','description','quantity','remaining_quantity','quantity_unit','preparation_time','safe_collection_deadline','pickup_time','pickup_address','city','image_url','allergen_information','storage_requirements','food_condition','instructions','is_vegetarian','food_safety_confirmed','status']);
     var rows = await sbFetch('/rest/v1/donations?id=eq.' + encodeURIComponent(id), { method: 'PATCH', prefer: 'return=representation', body: allowed });
     return Array.isArray(rows) ? rows[0] : rows;
   }
@@ -360,9 +381,12 @@
 
   async function sbApproveRequest(id, body) {
     // Prefer RPC if exists
-    try { return await sbFetch('/rest/v1/rpc/approve_donation_request', { method:'POST', body: { p_request_id: id, p_actor_id: (user()||{}).id, p_approved_quantity: Number(body.approved_quantity||0) } }); }
+    var qty = Number(body.approved_quantity || 0);
+    try { return await sbFetch('/rest/v1/rpc/approve_donation_request', { method:'POST', body: { p_request_id: id, p_actor_id: (user()||{}).id, p_approved_quantity: qty > 0 ? qty : null } }); }
     catch (e) {
-      var rows = await sbFetch('/rest/v1/donation_requests?id=eq.' + encodeURIComponent(id), { method:'PATCH', prefer:'return=representation', body:{ status:'approved', approved_quantity: Number(body.approved_quantity||0) } });
+      var patch = { status: 'approved' };
+      if (qty > 0) patch.approved_quantity = qty;
+      var rows = await sbFetch('/rest/v1/donation_requests?id=eq.' + encodeURIComponent(id), { method:'PATCH', prefer:'return=representation', body: patch });
       return Array.isArray(rows)?rows[0]:rows;
     }
   }
