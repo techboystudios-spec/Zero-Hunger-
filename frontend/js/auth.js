@@ -6,7 +6,15 @@
   'use strict';
 
   var I = global.UI ? UI.icon : function () { return ''; };
-  var root, msgEl, mode = 'login';
+  var root, msgEl, mode = 'login', sessionCheck = null;
+
+  function signedInUser() {
+    if (!global.ZH || !global.ZH.me) return Promise.resolve(null);
+    if (!sessionCheck) {
+      sessionCheck = global.ZH.me().catch(function () { return null; }).finally(function () { sessionCheck = null; });
+    }
+    return sessionCheck;
+  }
 
   function template() {
     return '<div class="auth-overlay" id="auth-overlay" aria-hidden="true">' +
@@ -188,8 +196,13 @@
     } catch (err) { fail(err.message); }
   }
 
-  function open(next, role) {
+  async function open(next, role) {
     if (!root) return;
+    var existing = await signedInUser();
+    if (existing && existing.id && ['donor', 'receiver', 'admin'].indexOf(existing.role) >= 0) {
+      location.href = global.ZH.homeFor(existing.role);
+      return;
+    }
     setMode(next || 'login');
     if (role && ['donor', 'receiver'].indexOf(role) >= 0) {
       var radio = document.querySelector('input[name="auth-role"][value="' + role + '"]');

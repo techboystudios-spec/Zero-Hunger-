@@ -46,6 +46,7 @@
           var payload = { access_token: access, refresh_token: refresh, code: code, requested_role: role || '' };
           var user = await ZH.post('/api/auth/callback', payload);
           ZH.setToken(user.access_token || access);
+          ZH.setRefreshToken(user.refresh_token || refresh);
           ZH.setUser({ id: user.id, email: user.email, role: user.role, full_name: user.full_name, city: user.city, demo: !!user.demo });
           try { localStorage.removeItem('zh_oauth_role'); } catch (e) {}
           state.innerHTML = '<div class="alert alert-success">Signed in as <strong>' + UI.esc(user.full_name || user.email) + '</strong>.</div>' +

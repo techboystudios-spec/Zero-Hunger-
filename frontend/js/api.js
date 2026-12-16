@@ -21,6 +21,76 @@
   function setUser(u) { u ? localStorage.setItem(USER_KEY, JSON.stringify(u)) : localStorage.removeItem(USER_KEY); }
   function user() { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (e) { return null; } }
   function clearSession() { setToken(''); setRefreshToken(''); setUser(''); }
+  var refreshInFlight = null;
+
+  function jwtExpiry(jwt) {
+    try {
+      var part = jwt.split('.')[1];
+      if (!part) return 0;
+      part = part.replace(/-/g, '+').replace(/_/g, '/');
+      var pad = part.length % 4;
+      if (pad) part += Array(5 - pad).join('=');
+      var payload = JSON.parse(atob(part));
+      return Number(payload.exp || 0) * 1000;
+    } catch (e) { return 0; }
+  }
+
+  function tokenNeedsRefresh(jwt) {
+    var exp = jwtExpiry(jwt);
+    return !!exp && exp <= Date.now() + 30000;
+  }
+
+  async function sbRefreshSession() {
+    if (!refreshInFlight) {
+      var currentRefresh = refreshToken();
+      if (!currentRefresh) { clearSession(); return ''; }
+      refreshInFlight = (async function () {
+        var session = await sbFetch('/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          skipStoredAuth: true,
+          body: { refresh_token: currentRefresh }
+        });
+        if (!session || !session.access_token) throw err('Session refresh failed.', 401);
+        setToken(session.access_token);
+        if (session.refresh_token) setRefreshToken(session.refresh_token);
+        if (session.user) {
+          var cached = user() || {};
+          var meta = session.user.user_metadata || {};
+          setUser(Object.assign({}, cached, {
+            id: session.user.id || cached.id,
+            email: session.user.email || cached.email,
+            full_name: meta.full_name || meta.name || cached.full_name
+          }));
+        }
+        return session.access_token;
+      })().catch(function (e) { clearSession(); throw e; }).finally(function () { refreshInFlight = null; });
+    }
+    return refreshInFlight;
+  }
+
+  async function backendRefreshSession() {
+    if (!refreshInFlight) {
+      var currentRefresh = refreshToken();
+      if (!currentRefresh) { clearSession(); return ''; }
+      refreshInFlight = request('POST', '/api/auth/refresh', { refresh_token: currentRefresh })
+        .then(function (r) {
+          setToken(r.access_token);
+          if (r.refresh_token) setRefreshToken(r.refresh_token);
+          return r.access_token;
+        })
+        .catch(function (e) { clearSession(); throw e; })
+        .finally(function () { refreshInFlight = null; });
+    }
+    return refreshInFlight;
+  }
+
+  async function ensureFreshToken() {
+    var t = token();
+    if (t && !tokenNeedsRefresh(t)) return t;
+    if (refreshToken()) return useBackend() ? backendRefreshSession() : sbRefreshSession();
+    return t || '';
+  }
+
   function hasSupabase() { return !!(SB_URL && SB_KEY); }
   function useBackend() { return !!API_BASE; }
 
@@ -47,7 +117,10 @@
   async function sbFetch(path, opts) {
     opts = opts || {};
     var headers = Object.assign({ 'apikey': SB_KEY }, opts.headers || {});
-    var t = opts.accessToken || token();
+    var useStored = !opts.accessToken && !opts.skipStoredAuth;
+    var tokenBefore = token();
+    var t = opts.accessToken || (useStored ? await ensureFreshToken() : '');
+    var alreadyRefreshed = !!refreshToken() && (t !== tokenBefore || !tokenBefore);
     if (t) headers['Authorization'] = 'Bearer ' + t;
     if (opts.body !== undefined && !(opts.body instanceof FormData) && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
     if (opts.prefer) headers['Prefer'] = opts.prefer;
@@ -57,6 +130,10 @@
     var text = await res.text();
     var data; try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { message: text }; }
     if (!res.ok) {
+      if (res.status === 401 && useStored && !opts.authRetried && !alreadyRefreshed && !opts.skipStoredAuth && path.indexOf('/rest/v1/') === 0 && refreshToken()) {
+        var fresh = await sbRefreshSession();
+        if (fresh) return sbFetch(path, Object.assign({}, opts, { accessToken: fresh, authRetried: true }));
+      }
       var msg = (data && (data.error_description || data.msg || data.message || data.error)) || ('HTTP ' + res.status);
       throw err(typeof msg === 'string' ? msg : JSON.stringify(msg), res.status, data);
     }
@@ -133,7 +210,7 @@
   }
 
   async function sbLogin(email, password, expectedRole) {
-    var session = await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } });
+    var session = await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', skipStoredAuth: true, body: { email: email, password: password } });
     var userId = session && session.user && session.user.id;
     if (!userId) throw err('Login failed.', 401);
     var profile = await sbGetProfile(session.access_token, userId);
@@ -155,7 +232,7 @@
     if (role !== 'donor' && role !== 'receiver') throw err('Choose donor or receiver.', 400);
     savePendingSignup({ email: payload.email, role: role, full_name: payload.full_name, city: payload.city, phone: payload.phone });
     var redirectTo = location.origin + '/auth-callback.html?role=' + encodeURIComponent(role);
-    var data = await sbFetch('/auth/v1/signup', { method: 'POST', body: { email: payload.email, password: payload.password, data: { full_name: payload.full_name, role: role, city: payload.city || '', phone: payload.phone || '' }, options: { email_redirect_to: redirectTo } } });
+    var data = await sbFetch('/auth/v1/signup', { method: 'POST', skipStoredAuth: true, body: { email: payload.email, password: payload.password, data: { full_name: payload.full_name, role: role, city: payload.city || '', phone: payload.phone || '' }, options: { email_redirect_to: redirectTo } } });
     // If email confirmation is disabled, Supabase returns a session.
     var session = data && data.access_token ? data : (data && data.session ? data.session : null);
     var userId = (session && session.user && session.user.id) || (data && data.user && data.user.id) || (data && data.id);
@@ -198,23 +275,35 @@
     return storeSession({ access_token: accessToken, refresh_token: refresh, user: u }, profile);
   }
 
+  async function sbLoadMe(accessToken) {
+    var u = await sbFetch('/auth/v1/user', { accessToken: accessToken });
+    if (!u || !u.id) throw err('Invalid session.', 401);
+    var profile = await sbGetProfile(accessToken, u.id);
+    if (!profile) throw err('Application profile not found.', 403);
+    var merged = Object.assign({}, user() || {}, { id: u.id, email: u.email || profile.email || '', role: profile.role, full_name: profile.full_name, city: profile.city, is_verified: !!profile.is_verified, verification_status: profile.verification_status || 'pending', demo: false });
+    setUser(merged);
+    await sbEnsureRoleRow(merged, accessToken);
+    return merged;
+  }
+
   async function sbMe() {
-    var t = token(); if (!t) return null;
-    try {
-      var u = await sbFetch('/auth/v1/user', { accessToken: t });
-      if (!u || !u.id) { clearSession(); return null; }
-      var profile = await sbGetProfile(t, u.id);
-      if (!profile) { clearSession(); return null; }
-      var merged = Object.assign({}, user() || {}, { id: u.id, email: u.email || profile.email || '', role: profile.role, full_name: profile.full_name, city: profile.city, is_verified: !!profile.is_verified, verification_status: profile.verification_status || 'pending', demo: false });
-      setUser(merged);
-      await sbEnsureRoleRow(merged, t);
-      return merged;
-    } catch (e) { clearSession(); return null; }
+    var t = await ensureFreshToken();
+    if (!t) return null;
+    try { return await sbLoadMe(t); }
+    catch (e) {
+      if (e && e.status === 401 && refreshToken()) {
+        try { return await sbLoadMe(await sbRefreshSession()); }
+        catch (e2) { clearSession(); return null; }
+      }
+      if (e && (e.status === 401 || e.status === 403)) { clearSession(); return null; }
+      var cached = user();
+      return cached && cached.id ? cached : null;
+    }
   }
 
   async function sbForgotPassword(email) {
     var redirectTo = location.origin + '/reset-password.html';
-    await sbFetch('/auth/v1/recover', { method: 'POST', body: { email: email, redirect_to: redirectTo } });
+    await sbFetch('/auth/v1/recover', { method: 'POST', skipStoredAuth: true, body: { email: email, redirect_to: redirectTo } });
     return { message: 'If that email is registered, a password reset link has been sent.' };
   }
 
@@ -508,9 +597,25 @@
 
   async function me() {
     if (useBackend()) {
-      if (!token()) return null;
-      try { var u = await request('GET', '/api/auth/me'); var merged = Object.assign({}, user() || {}, u); setUser(merged); return merged; }
-      catch (e) { clearSession(); return null; }
+      if (!token() && !refreshToken()) return null;
+      try {
+        var u = await request('GET', '/api/auth/me');
+        var merged = Object.assign({}, user() || {}, u);
+        setUser(merged);
+        return merged;
+      } catch (e) {
+        if (e && e.status === 401 && refreshToken()) {
+          try {
+            await backendRefreshSession();
+            var retry = await request('GET', '/api/auth/me');
+            var mergedRetry = Object.assign({}, user() || {}, retry);
+            setUser(mergedRetry);
+            return mergedRetry;
+          } catch (e2) {}
+        }
+        clearSession();
+        return null;
+      }
     }
     return sbMe();
   }
@@ -548,13 +653,18 @@
 
   global.ZH = {
     API_BASE: API_BASE, SUPABASE_URL: SB_URL, hasSupabase: hasSupabase,
-    token: token, setToken: setToken, user: user, setUser: setUser, clearSession: clearSession,
+    token: token, setToken: setToken, refreshToken: refreshToken, setRefreshToken: setRefreshToken,
+    user: user, setUser: setUser, clearSession: clearSession,
     get: function (p, o) { return route('GET', p, null, o); },
     post: function (p, b, o) { return route('POST', p, b, o); },
     put: function (p, b, o) { return route('PUT', p, b, o); },
     del: function (p, o) { return route('DELETE', p, null, o); },
     me: me, login: login, homeFor: homeFor, requireRole: requireRole,
-    logout: async function () { try { await route('POST', '/api/auth/logout', {}); } catch (e) {} clearSession(); }
+    logout: async function () {
+      try { await route('POST', '/api/auth/logout', {}); } catch (e) {}
+      clearSession();
+      try { localStorage.removeItem('zh_oauth_role'); localStorage.removeItem('zh_pending_signup'); } catch (e) {}
+    }
   };
 })(window);
 
