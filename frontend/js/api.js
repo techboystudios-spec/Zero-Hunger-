@@ -83,39 +83,44 @@
     return Array.isArray(rows) ? rows[0] : (rows && rows.id ? rows : null);
   }
 
-  async function sbEnsureRoleRow(u, accessToken) {
+  async function sbEnsureRoleRow(u, accessToken, opts) {
+    opts = opts || {};
     if (!u || !u.id || !u.role) return;
     var t = accessToken || token();
+    var strict = !!opts.strict;
     try {
       if (u.role === 'donor') {
         var r = await sbFetch('/rest/v1/donors?select=id&id=eq.' + encodeURIComponent(u.id) + '&limit=1', { accessToken: t });
         if (!(Array.isArray(r) && r[0])) {
-          await sbFetch('/rest/v1/donors', { method: 'POST', accessToken: t, prefer: 'return=minimal', body: { id: u.id, business_name: u.full_name || u.email || 'Donor', owner_name: u.full_name || '', business_category: 'Other', business_description: '' } });
+          await sbFetch('/rest/v1/donors?on_conflict=id', { method: 'POST', accessToken: t, prefer: 'resolution=merge-duplicates,return=minimal', body: { id: u.id, business_name: u.full_name || u.email || 'Donor', owner_name: u.full_name || '', business_category: 'Other', business_description: '' } });
         }
       } else if (u.role === 'receiver') {
         var r2 = await sbFetch('/rest/v1/receivers?select=id&id=eq.' + encodeURIComponent(u.id) + '&limit=1', { accessToken: t });
         if (!(Array.isArray(r2) && r2[0])) {
-          await sbFetch('/rest/v1/receivers', { method: 'POST', accessToken: t, prefer: 'return=minimal', body: { id: u.id, organization_name: u.full_name || u.email || 'Receiver', contact_person: u.full_name || '', receiver_type: 'Other', description: '' } });
+          await sbFetch('/rest/v1/receivers?on_conflict=id', { method: 'POST', accessToken: t, prefer: 'resolution=merge-duplicates,return=minimal', body: { id: u.id, organization_name: u.full_name || u.email || 'Receiver', contact_person: u.full_name || '', receiver_type: 'Other', description: '' } });
         }
       }
-    } catch (e) { /* best effort; actual operation will surface a clear error if still missing */ }
+    } catch (e) {
+      if (strict) throw err('Your account profile is not fully set up (' + (e && e.message ? e.message : 'role record missing') + '). Please sign out and sign in again.', 400, e && e.data);
+      /* best effort; actual operation will surface a clear error if still missing */
+    }
   }
 
   async function sbEnsureProfile(accessToken, userId, email, requestedRole, fullName) {
     var profile = await sbGetProfile(accessToken, userId);
-    if (profile && profile.role) return profile;
-    var role = (requestedRole || '').toLowerCase();
+    if (profile && profile.role) {
+      // Self-heal missing role-row (common cause of donation FK errors).
+      await sbEnsureRoleRow({ id: userId, role: profile.role, full_name: profile.full_name, email: profile.email || email }, accessToken, { strict: false });
+      return profile;
+    }
+    var role = (requestedRole || (profile && profile.role) || '').toLowerCase();
     if (role !== 'donor' && role !== 'receiver') {
       var e = err('Choose donor or receiver to finish Google sign-up.', 409, { needs_role: true, email: email }); throw e;
     }
-    var name = fullName || (email ? email.split('@')[0] : 'User');
-    var row = { id: userId, role: role, full_name: name, email: email || '', phone: '', city: '', address: '', is_verified: false, verification_status: 'pending' };
-    await sbFetch('/rest/v1/profiles', { method: 'POST', accessToken: accessToken, prefer: 'return=minimal', body: row });
-    if (role === 'donor') {
-      try { await sbFetch('/rest/v1/donors', { method: 'POST', accessToken: accessToken, prefer: 'return=minimal', body: { id: userId, business_name: name, owner_name: name, business_category: 'Other', business_description: '' } }); } catch (e) {}
-    } else {
-      try { await sbFetch('/rest/v1/receivers', { method: 'POST', accessToken: accessToken, prefer: 'return=minimal', body: { id: userId, organization_name: name, contact_person: name, receiver_type: 'Other', description: '' } }); } catch (e) {}
-    }
+    var name = fullName || (profile && profile.full_name) || (email ? email.split('@')[0] : 'User');
+    var row = { id: userId, role: role, full_name: name, email: email || '', phone: (profile && profile.phone) || '', city: (profile && profile.city) || '', address: (profile && profile.address) || '', is_verified: !!(profile && profile.is_verified), verification_status: (profile && profile.verification_status) || 'pending' };
+    await sbFetch('/rest/v1/profiles?on_conflict=id', { method: 'POST', accessToken: accessToken, prefer: 'resolution=merge-duplicates,return=minimal', body: row });
+    await sbEnsureRoleRow({ id: userId, role: role, full_name: name, email: email || '' }, accessToken, { strict: true });
     return await sbGetProfile(accessToken, userId);
   }
 
@@ -301,6 +306,8 @@
 
   async function sbCreateDonation(body) {
     var u = await sbMe(); if (!u) throw err('Authentication required.', 401);
+    if (u.role !== 'donor') throw err('Only donor accounts can create donations.', 403);
+    await sbEnsureRoleRow(u, token(), { strict: true });
     var row = {
       donor_id: u.id,
       food_name: body.food_name || '',
@@ -348,6 +355,8 @@
 
   async function sbCreateRequest(body) {
     var u = await sbMe(); if (!u) throw err('Authentication required.', 401);
+    if (u.role !== 'receiver') throw err('Only receiver accounts can request food.', 403);
+    await sbEnsureRoleRow(u, token(), { strict: true });
     var row = { donation_id: body.donation_id, receiver_id: u.id, requested_quantity: Number(body.requested_quantity || 0), preferred_collection_time: body.preferred_collection_time || null, message: body.message || null, status: 'pending' };
     var rows = await sbFetch('/rest/v1/donation_requests', { method: 'POST', prefer: 'return=representation', body: row });
     return Array.isArray(rows) ? rows[0] : rows;
