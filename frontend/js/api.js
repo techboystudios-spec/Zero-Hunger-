@@ -667,6 +667,40 @@
     return sbMe();
   }
 
+  async function switchRole(role) {
+    role = (role || '').toLowerCase();
+    if (role !== 'donor' && role !== 'receiver') throw err('Choose donor or receiver.', 400);
+    if (useBackend()) {
+      await request('POST', '/api/auth/switch-role', { role: role });
+      var fresh = await me();
+      if (!fresh) throw err('Could not verify the portal change.', 401);
+      return fresh;
+    }
+    var t = await ensureFreshToken();
+    if (!t) throw err('Authentication required.', 401);
+    var authUser = await sbFetch('/auth/v1/user', { accessToken: t });
+    if (!authUser || !authUser.id) throw err('Invalid session.', 401);
+    var profile = await sbGetProfile(t, authUser.id);
+    if (!profile) throw err('Application profile not found.', 403);
+    if (profile.role !== role) {
+      await sbFetch('/rest/v1/profiles?id=eq.' + encodeURIComponent(authUser.id), {
+        method: 'PATCH', accessToken: t, prefer: 'return=minimal', body: { role: role }
+      });
+      await sbEnsureRoleRow({ id: authUser.id, role: role, full_name: profile.full_name, email: profile.email || authUser.email || '' }, t, { strict: false });
+      profile = await sbGetProfile(t, authUser.id);
+    }
+    var merged = Object.assign({}, user() || {}, {
+      id: authUser.id,
+      email: authUser.email || profile.email || '',
+      role: profile.role,
+      full_name: profile.full_name || '',
+      city: profile.city || '',
+      demo: false
+    });
+    setUser(merged);
+    return merged;
+  }
+
   async function login(email, password, expectedRole) {
     if (useBackend()) {
       var r = await request('POST', '/api/auth/login', { email: email, password: password, expected_role: expectedRole || '' });
@@ -706,7 +740,7 @@
     post: function (p, b, o) { return route('POST', p, b, o); },
     put: function (p, b, o) { return route('PUT', p, b, o); },
     del: function (p, o) { return route('DELETE', p, null, o); },
-    me: me, login: login, homeFor: homeFor, requireRole: requireRole,
+    me: me, login: login, switchRole: switchRole, homeFor: homeFor, requireRole: requireRole,
     logout: async function () {
       try { await route('POST', '/api/auth/logout', {}); } catch (e) {}
       clearSession();

@@ -200,7 +200,14 @@
     if (!root) return;
     var existing = await signedInUser();
     if (existing && existing.id && ['donor', 'receiver', 'admin'].indexOf(existing.role) >= 0) {
-      location.href = global.ZH.homeFor(existing.role);
+      // A landing-page CTA is an explicit portal choice. If this account is
+      // already signed in with the other role, switch it before redirecting.
+      var homeRole = existing.role;
+      if (role && role !== existing.role && existing.role !== 'admin' &&
+          ['donor', 'receiver'].indexOf(role) >= 0 && global.ZH.switchRole) {
+        try { await global.ZH.switchRole(role); homeRole = role; } catch (e) {}
+      }
+      location.href = global.ZH.homeFor(homeRole);
       return;
     }
     setMode(next || 'login');
