@@ -35,7 +35,9 @@ with check (
   public.is_admin(auth.uid())
   or (
     auth.uid() = id
-    and role = (select role from public.profiles where id = auth.uid())
+    -- Users may switch between donor and receiver when they choose a portal.
+    -- Admin remains server-controlled, and verification cannot be self-approved.
+    and role in ('donor', 'receiver')
     and is_verified = (select is_verified from public.profiles where id = auth.uid())
     and verification_status = (select verification_status from public.profiles where id = auth.uid())
   )

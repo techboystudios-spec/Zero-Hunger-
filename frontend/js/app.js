@@ -420,12 +420,29 @@
 
   /* ---------------- RECEIVER ---------------- */
 
+  function receiverDetailsPanel(profile) {
+    var r = profile || {};
+    return panel('Receiver details', '<div class="form-grid">' +
+      field('Organisation', '<input class="form-control" value="' + esc(r.organization_name || r.full_name || '') + '" readonly>') +
+      field('Contact person', '<input class="form-control" value="' + esc(r.contact_person || r.full_name || '') + '" readonly>') +
+      field('Receiver type', '<input class="form-control" value="' + esc(r.receiver_type || '') + '" readonly>') +
+      field('People served', '<input class="form-control" value="' + esc(r.people_served || 0) + '" readonly>') +
+      field('Email', '<input class="form-control" value="' + esc(r.email || '') + '" readonly>') +
+      field('Phone', '<input class="form-control" value="' + esc(r.phone || '') + '" readonly>') +
+      field('City', '<input class="form-control" value="' + esc(r.city || '') + '" readonly>') +
+      field('Verification', '<input class="form-control" value="' + esc(r.verification_status || 'pending') + '" readonly>') +
+      field('Address', '<input class="form-control" value="' + esc(r.address || '') + '" readonly>', true) +
+      field('About the organisation', '<textarea class="form-control" rows="2" readonly>' + esc(r.description || '') + '</textarea>', true) +
+      '</div>', { sub: 'Your registered receiver profile' });
+  }
+
   async function receiverOverview() {
     view().innerHTML = statGrid([statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...')]) +
       '<div class="loading-block"><div class="spinner"></div><span>Loading receiver dashboard...</span></div>';
     try {
       var d = await ZH.get('/api/receiver/dashboard');
       lastRequests = all(d.requests);
+      var receiverProfile = d.receiver_details || currentUser || {};
       var availableList = all(d.available_donations_list || d.available || []);
       if (!availableList.length) {
         try { availableList = all(await ZH.get('/api/donations')); } catch (e2) { availableList = []; }
@@ -437,7 +454,8 @@
         statCard('Submitted requests', d.submitted_requests != null ? d.submitted_requests : d.total_requests, 'bell'),
         statCard('Approved', d.approved_requests, 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)'),
         statCard('Collections', d.completed_collections != null ? d.completed_collections : d.collected_requests, 'box')
-      ]) + panel('Available food from donors', (availableList.length
+      ]) + receiverDetailsPanel(receiverProfile) +
+        panel('Available food from donors', (availableList.length
           ? '<div class="item-grid">' + availableList.slice(0, 6).map(function (food) {
               var img = food.image_url ? '<img src="' + esc(food.image_url) + '" alt="Photo of ' + esc(food.food_name || 'donated food') + '" width="600" height="300" loading="lazy">' : '<div style="height:150px;display:grid;place-items:center;color:var(--teal)">' + UI.icon('leaf') + '</div>';
               return '<article class="item-card">' + img + '<div class="item-body">' +
@@ -670,6 +688,13 @@
       field('Phone', input('p-phone', 'text', u.phone || '')) +
       field('City', input('p-city', 'text', u.city || '')) +
       field('Address', input('p-address', 'text', u.address || ''), true) +
+      (currentRole === 'receiver'
+        ? field('Organisation', '<input class="form-control" value="' + esc(u.organization_name || u.full_name || '') + '" readonly>') +
+          field('Receiver type', '<input class="form-control" value="' + esc(u.receiver_type || '') + '" readonly>') +
+          field('Contact person', '<input class="form-control" value="' + esc(u.contact_person || u.full_name || '') + '" readonly>') +
+          field('People served', '<input class="form-control" value="' + esc(u.people_served || 0) + '" readonly>') +
+          field('About', '<textarea class="form-control" rows="2" readonly>' + esc(u.description || '') + '</textarea>', true)
+        : '') +
       '</div><div class="form-actions"><button class="btn btn-primary" data-action="save-profile">Save changes</button></div>',
       { sub: 'Role and verification are managed by the server, never by this form' });
     bindActions(view());

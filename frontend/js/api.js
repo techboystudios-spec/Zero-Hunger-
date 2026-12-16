@@ -156,8 +156,22 @@
   }
 
   async function sbGetProfile(accessToken, userId) {
-    var rows = await sbFetch('/rest/v1/profiles?select=id,role,full_name,email,city,is_verified,verification_status&id=eq.' + encodeURIComponent(userId) + '&limit=1', { accessToken: accessToken });
+    var rows = await sbFetch('/rest/v1/profiles?select=id,role,full_name,email,phone,city,address,is_verified,verification_status&id=eq.' + encodeURIComponent(userId) + '&limit=1', { accessToken: accessToken });
     return Array.isArray(rows) ? rows[0] : (rows && rows.id ? rows : null);
+  }
+
+  async function sbGetRoleDetails(accessToken, userId, role) {
+    try {
+      if (role === 'receiver') {
+        var receivers = await sbFetch('/rest/v1/receivers?select=organization_name,contact_person,receiver_type,description,people_served&id=eq.' + encodeURIComponent(userId) + '&limit=1', { accessToken: accessToken });
+        return Array.isArray(receivers) ? receivers[0] : null;
+      }
+      if (role === 'donor') {
+        var donors = await sbFetch('/rest/v1/donors?select=business_name,owner_name,business_category,business_description&id=eq.' + encodeURIComponent(userId) + '&limit=1', { accessToken: accessToken });
+        return Array.isArray(donors) ? donors[0] : null;
+      }
+    } catch (e) {}
+    return null;
   }
 
   async function sbEnsureRoleRow(u, accessToken, opts) {
@@ -261,16 +275,24 @@
     var u = await sbFetch('/auth/v1/user', { accessToken: accessToken });
     var userId = u && u.id;
     if (!userId) throw err('Invalid or expired OAuth token.', 401);
+    var selectedRole = (payload.requested_role || '').toLowerCase();
+    if (selectedRole !== 'donor' && selectedRole !== 'receiver') selectedRole = '';
     var profile = await sbGetProfile(accessToken, userId);
     if (!profile || !profile.role) {
       var pending = readPendingSignup(u.email || '');
-      var reqRole = (payload.requested_role || (pending && pending.role) || (u.user_metadata && u.user_metadata.role) || '').toLowerCase();
+      var reqRole = (selectedRole || (pending && pending.role) || (u.user_metadata && u.user_metadata.role) || '').toLowerCase();
       var fullName = (pending && pending.full_name) || (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || u.email || 'User';
       profile = await sbEnsureProfile(accessToken, userId, u.email || '', reqRole, fullName);
       if (pending && profile) {
         try { await sbFetch('/rest/v1/profiles?id=eq.' + encodeURIComponent(userId), { method: 'PATCH', accessToken: accessToken, prefer: 'return=minimal', body: { full_name: pending.full_name || fullName, city: pending.city || '', phone: pending.phone || '' } }); profile = await sbGetProfile(accessToken, userId); } catch (e) {}
       }
       clearPendingSignup();
+    } else if (selectedRole && profile.role !== selectedRole) {
+      // "Find food" / "Donate food" is an explicit role choice. Honour it for
+      // Google sign-in even if this account previously had the other role.
+      await sbFetch('/rest/v1/profiles?id=eq.' + encodeURIComponent(userId), { method: 'PATCH', accessToken: accessToken, prefer: 'return=minimal', body: { role: selectedRole } });
+      await sbEnsureRoleRow({ id: userId, role: selectedRole, full_name: profile.full_name, email: profile.email || u.email || '' }, accessToken, { strict: false });
+      profile = await sbGetProfile(accessToken, userId);
     }
     return storeSession({ access_token: accessToken, refresh_token: refresh, user: u }, profile);
   }
@@ -280,9 +302,22 @@
     if (!u || !u.id) throw err('Invalid session.', 401);
     var profile = await sbGetProfile(accessToken, u.id);
     if (!profile) throw err('Application profile not found.', 403);
-    var merged = Object.assign({}, user() || {}, { id: u.id, email: u.email || profile.email || '', role: profile.role, full_name: profile.full_name, city: profile.city, is_verified: !!profile.is_verified, verification_status: profile.verification_status || 'pending', demo: false });
+    await sbEnsureRoleRow({ id: u.id, role: profile.role, full_name: profile.full_name, email: profile.email || u.email || '' }, accessToken);
+    var details = await sbGetRoleDetails(accessToken, u.id, profile.role);
+    var merged = Object.assign({}, user() || {}, {
+      id: u.id,
+      email: u.email || profile.email || '',
+      role: profile.role,
+      full_name: profile.full_name,
+      phone: profile.phone || '',
+      city: profile.city || '',
+      address: profile.address || '',
+      is_verified: !!profile.is_verified,
+      verification_status: profile.verification_status || 'pending',
+      details: details || {},
+      demo: false
+    }, details || {});
     setUser(merged);
-    await sbEnsureRoleRow(merged, accessToken);
     return merged;
   }
 
@@ -484,6 +519,18 @@
       completed_collections: collected,
       collected_requests: collected,
       requests: reqs,
+      receiver_details: {
+        organization_name: u.organization_name || u.full_name || '',
+        contact_person: u.contact_person || u.full_name || '',
+        receiver_type: u.receiver_type || '',
+        description: u.description || '',
+        people_served: u.people_served || 0,
+        email: u.email || '',
+        phone: u.phone || '',
+        city: u.city || '',
+        address: u.address || '',
+        verification_status: u.verification_status || 'pending'
+      },
       demo: false
     };
   }
