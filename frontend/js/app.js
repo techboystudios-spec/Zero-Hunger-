@@ -138,33 +138,20 @@
 
   function renderInsights(ins) {
     if (!ins) return '';
-    var used = all(ins.structures_used || ins.structures || []);
-    var feed = all(ins.recent_activity || ins.activity_feed || []);
-    var queue = all(ins.review_queue || ins.pending_request_queue || []);
     var cats = ins.category_counts || {};
     var expiry = all(ins.expiry_watch || ins.expiry_watchlist || []);
-    return '<div class="grid-2">' +
-      panel('Where DSA is used in the app',
-        '<p class="muted">These structures run in C++ on real application records â€” not only in the lab.</p>' +
-        '<div class="chip-row">' + (used.length ? used.map(function (u) { return '<span class="chip">' + esc(typeof u === 'string' ? u : (u.name || JSON.stringify(u))) + '</span>'; }).join('') : '<span class="chip">No recent records</span>') + '</div>',
-        { sub: 'Simple structures, practical jobs' }) +
-      panel('Pending review order (Queue)',
-        queue.length ? '<ol class="sidebar-nav" style="gap:8px">' + queue.slice(0, 5).map(function (x) {
-          return '<li class="user-chip" style="background:var(--wash)"><span>' + esc(typeof x === 'string' ? x : (x.label || x.id || JSON.stringify(x))) + '</span></li>';
-        }).join('') + '</ol>' : '<div class="empty-state"><strong>Queue is empty</strong><span>No pending requests to review.</span></div>',
-        { sub: 'First in, first out' }) +
-      '</div>' +
-      panel('Recent activity (Linked List)',
-        feed.length ? '<div class="sidebar-nav">' + feed.slice(0, 6).map(function (x) {
-          return '<div class="user-chip" style="margin-bottom:8px"><span>' + esc(typeof x === 'string' ? x : (x.label || x.food_name || JSON.stringify(x))) + '</span></div>';
-        }).join('') + '</div>' : '<div class="empty-state"><strong>No activity yet</strong><span>New donations and requests will appear here.</span></div>',
-        { sub: 'Most recent records first' }) +
-      (Object.keys(cats).length ? panel('Category index (Hash Table)',
-        '<div class="chip-row">' + Object.keys(cats).map(function (k) { return '<span class="chip">' + esc(catLabel(k)) + ': ' + esc(cats[k]) + '</span>'; }).join('') + '</div>') : '') +
-      (expiry.length ? panel('Collection deadline watch (Insertion Sort)',
+    var cards = '';
+    if (Object.keys(cats).length) {
+      cards += panel('Category index (Hash Table)',
+        '<div class="chip-row">' + Object.keys(cats).map(function (k) { return '<span class="chip">' + esc(catLabel(k)) + ': ' + esc(cats[k]) + '</span>'; }).join('') + '</div>');
+    }
+    if (expiry.length) {
+      cards += panel('Collection deadline watch (Insertion Sort)',
         table([{ label: 'Food', key: 'food_name', strong: true }, { label: 'Deadline', render: function (x) {
           return esc(UI.fmtDate(x.safe_collection_deadline || x.deadline || (x.expiry_epoch ? Number(x.expiry_epoch) * 1000 : null)));
-        } }], expiry)) : '');
+        } }], expiry));
+    }
+    return cards ? '<div class="grid-2">' + cards + '</div>' : '';
   }
 
   async function setModeBadge() {
