@@ -6,7 +6,7 @@
   <meta name="zh-api-base" content="">
   <meta name="zh-supabase-url" content="">
   <meta name="zh-supabase-anon-key" content="">
-  <title>Signing you in — Zero Hunger</title>
+  <title>Signing you in - Zero Hunger</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="auth-page">
@@ -14,7 +14,7 @@
     <div class="auth-form-side" style="grid-column:1/-1">
       <a href="/index.html" class="brand"><span class="brand-mark" data-icon="leaf"></span><span>Zero Hunger</span></a>
       <div id="callback-state" style="margin-top:36px">
-        <div class="loading-block"><div class="spinner"></div><span>Verifying your account…</span></div>
+        <div class="loading-block"><div class="spinner"></div><span>Verifying your account...</span></div>
       </div>
     </div>
   </div>
@@ -50,7 +50,7 @@
           ZH.setUser({ id: user.id, email: user.email, role: user.role, full_name: user.full_name, city: user.city, demo: !!user.demo });
           try { localStorage.removeItem('zh_oauth_role'); } catch (e) {}
           state.innerHTML = '<div class="alert alert-success">Signed in as <strong>' + UI.esc(user.full_name || user.email) + '</strong>.</div>' +
-            '<p class="muted">Taking you to your dashboard…</p>';
+            '<p class="muted">Taking you to your dashboard...</p>';
           location.href = ZH.homeFor(user.role);
         }
 
@@ -88,7 +88,7 @@
               var pick = document.querySelector('input[name="google-role"]:checked');
               var role = pick ? pick.value : '';
               var err = document.getElementById('role-err');
-              this.disabled = true; this.textContent = 'Finishing…';
+              this.disabled = true; this.textContent = 'Finishing...';
               try { await complete(role); }
               catch (e2) { err.textContent = (e2 && e2.message) || 'Could not finish sign-up.'; this.disabled = false; this.textContent = 'Continue'; }
             };
