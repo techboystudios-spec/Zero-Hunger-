@@ -1,4 +1,4 @@
-﻿-- Zero Hunger Row Level Security policies
+-- Zero Hunger Row Level Security policies
 -- Run after schema.sql in Supabase SQL Editor.
 -- IMPORTANT: keep service-role key backend-only. Frontend should use anon/publishable key + user JWT.
 
@@ -13,9 +13,11 @@ alter table public.activity_logs enable row level security;
 
 -- Helper: is admin
 create or replace function public.is_admin(uid uuid)
-returns boolean as 
+returns boolean
+language sql stable security definer
+as $$
   select exists(select 1 from public.profiles p where p.id = uid and p.role = 'admin');
- language sql stable security definer;
+$$;
 
 -- PROFILES
 drop policy if exists "profiles_select_own_or_admin" on public.profiles;

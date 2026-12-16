@@ -117,11 +117,19 @@ void registerAuthRoutes(ZeroHungerApp& app, AppContext& ctx) {
     });
 
     // Google OAuth URL (real Supabase GoTrue). Frontend redirects the browser to this URL.
-    auto googleHandler = [&ctx](const crow::request&) {
+    auto googleHandler = [&ctx](const crow::request& req) {
         if (ctx.demoMode()) {
             return jsonReply(200, json{{"url",""},{"demo",true},{"message","Google sign-in requires Supabase credentials. Configure SUPABASE_URL and SUPABASE_ANON_KEY to enable real OAuth."}});
         }
+        std::string role = lower(req.url_params.get("role") ? req.url_params.get("role") : "");
+        if (role.empty()) {
+            json b = bodyJson(req);
+            role = lower(b.value("role", ""));
+        }
+        if (!role.empty() && role != "donor" && role != "receiver") role.clear();
+
         std::string redirectTo = appBaseUrl() + "/auth-callback.html";
+        if (!role.empty()) redirectTo += "?role=" + urlEncodeComponent(role);
         std::string url = ctx.supabase().url() + "/auth/v1/authorize?provider=google&redirect_to=" + urlEncodeComponent(redirectTo);
         return jsonReply(200, json{{"url", url}, {"demo", false}});
     };

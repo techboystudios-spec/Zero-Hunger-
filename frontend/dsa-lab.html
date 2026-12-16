@@ -1,10 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="zh-api-base" content="">
-  <title>DSA Lab — Zero Hunger</title>
+  <meta name="zh-supabase-url" content=">
+  <meta name="zh-supabase-anon-key" content=">
+  <title>DSA Lab â€” Zero Hunger</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -133,7 +135,7 @@
       }
     },
     sorting: {
-      title: 'Sorting Algorithms', desc: 'Merge sort and quick sort run in O(n log n) average time; insertion sort is O(n²) but simple. Sorting powers ranked recommendations.',
+      title: 'Sorting Algorithms', desc: 'Merge sort and quick sort run in O(n log n) average time; insertion sort is O(nÂ²) but simple. Sorting powers ranked recommendations.',
       operations: {
         merge: { label:'Merge Sort', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'42,10,75,23,5,88', name:'values' }], parse:function(f){ return { values:nums(f.v), algorithm:'merge' }; } },
         quick: { label:'Quick Sort', fields:[{ id:'v', label:'Values (comma separated)', type:'text', value:'42,10,75,23,5,88', name:'values' }], parse:function(f){ return { values:nums(f.v), algorithm:'quick' }; } },
@@ -199,7 +201,7 @@
       if (f.type === 'select') return '<div class="form-group"><label>' + UI.esc(f.label) + '</label><select id="' + id + '" class="form-control">' + f.options.map(function(o){return '<option>' + UI.esc(o) + '</option>'}).join('') + '</select></div>';
       return '<div class="form-group"><label>' + UI.esc(f.label) + '</label><input id="' + id + '" type="' + f.type + '" class="form-control" value="' + UI.esc(v) + '"></div>';
     }).join('');
-    html += '<button type="submit" class="btn btn-primary">▶ Run in C++</button>';
+    html += '<button type="submit" class="btn btn-primary">â–¶ Run in C++</button>';
     document.getElementById('dsa-form').innerHTML = html;
   }
 
@@ -234,3 +236,4 @@
 </script>
 </body>
 </html>
+

@@ -1,29 +1,29 @@
-﻿-- Zero Hunger (FoodBridge concept) - Supabase/PostgreSQL schema
+-- Zero Hunger (FoodBridge concept) - Supabase/PostgreSQL schema
 -- Run this in Supabase SQL Editor (or via psql) before rls_policies.sql and seed.sql.
 -- Uses Supabase Auth (auth.users) for identity.
 
 create extension if not exists pgcrypto;
 
 -- Enums
-do  begin
+do $$ begin
   create type public.user_role as enum ('admin','donor','receiver');
-exception when duplicate_object then null; end ;
+exception when duplicate_object then null; end $$;
 
-do  begin
+do $$ begin
   create type public.verification_status as enum ('pending','approved','rejected','suspended');
-exception when duplicate_object then null; end ;
+exception when duplicate_object then null; end $$;
 
-do  begin
+do $$ begin
   create type public.donation_status as enum ('available','reserved','partially_reserved','completed','expired','withdrawn');
-exception when duplicate_object then null; end ;
+exception when duplicate_object then null; end $$;
 
-do  begin
+do $$ begin
   create type public.request_status as enum ('pending','approved','rejected','ready_for_collection','collected','cancelled');
-exception when duplicate_object then null; end ;
+exception when duplicate_object then null; end $$;
 
-do  begin
+do $$ begin
   create type public.notification_type as enum ('info','request','approval','rejection','expiry','collection','system');
-exception when duplicate_object then null; end ;
+exception when duplicate_object then null; end $$;
 
 -- Profiles (linked to Supabase Auth user)
 create table if not exists public.profiles (
@@ -160,12 +160,12 @@ create index if not exists idx_activity_created on public.activity_logs(created_
 
 -- updated_at trigger
 create or replace function public.set_updated_at()
-returns trigger as 
+returns trigger as $$
 begin
   new.updated_at = now();
   return new;
 end;
- language plpgsql;
+$$ language plpgsql;
 
 drop trigger if exists trg_profiles_updated_at on public.profiles;
 create trigger trg_profiles_updated_at before update on public.profiles
@@ -181,7 +181,7 @@ for each row execute function public.set_updated_at();
 
 -- Auto-expire donations past deadline (can be called by cron/pg_cron or manually)
 create or replace function public.expire_old_donations()
-returns integer as 
+returns integer as $$
 declare
   affected integer;
 begin
@@ -193,7 +193,7 @@ begin
   get diagnostics affected = row_count;
   return affected;
 end;
- language plpgsql security definer;
+$$ language plpgsql security definer;
 
 -- Atomic reservation: prevents over-reserving under concurrency.
 -- Approves a request and reserves quantity in one transaction.
@@ -202,7 +202,7 @@ create or replace function public.approve_donation_request(
   p_actor_id uuid,
   p_approved_quantity numeric default null
 )
-returns jsonb as 
+returns jsonb as $$
 declare
   v_req public.donation_requests%rowtype;
   v_donation public.donations%rowtype;
@@ -258,14 +258,14 @@ begin
 
   return jsonb_build_object('request_id', p_request_id, 'status', 'approved', 'approved_quantity', v_qty, 'remaining_quantity', v_remaining);
 end;
- language plpgsql security definer;
+$$ language plpgsql security definer;
 
 -- Atomic collection confirmation: marks request collected and completes donation when empty.
 create or replace function public.confirm_collection(
   p_request_id uuid,
   p_actor_id uuid
 )
-returns jsonb as 
+returns jsonb as $$
 declare
   v_req public.donation_requests%rowtype;
   v_donation public.donations%rowtype;
@@ -310,7 +310,7 @@ begin
 
   return jsonb_build_object('request_id', p_request_id, 'status', 'collected', 'collected_quantity', v_qty);
 end;
- language plpgsql security definer;
+$$ language plpgsql security definer;
 
 -- ---------------------------------------------------------------------------
 -- Compatibility / frontend-contract additions (idempotent)

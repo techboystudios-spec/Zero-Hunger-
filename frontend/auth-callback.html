@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="zh-api-base" content="">
-  <title>Signing you in â€” Zero Hunger</title>
+  <meta name="zh-supabase-url" content="">
+  <meta name="zh-supabase-anon-key" content="">
+  <title>Signing you in — Zero Hunger</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="auth-page">
@@ -12,7 +14,7 @@
     <div class="auth-form-side" style="grid-column:1/-1">
       <a href="/index.html" class="brand"><span class="brand-mark" data-icon="leaf"></span><span>Zero Hunger</span></a>
       <div id="callback-state" style="margin-top:36px">
-        <div class="loading-block"><div class="spinner"></div><span>Verifying your Google accountâ€¦</span></div>
+        <div class="loading-block"><div class="spinner"></div><span>Verifying your account…</span></div>
       </div>
     </div>
   </div>
@@ -31,20 +33,67 @@
         var state = document.getElementById('callback-state');
         var access = readParam('access_token');
         var refresh = readParam('refresh_token');
-        if (!access) {
-          state.innerHTML = '<div class="alert alert-error">No Google session was returned. Please try signing in again.</div>' +
+        var code = readParam('code');
+        var errMsg = readParam('error_description') || readParam('error') || '';
+        var requestedRole = (readParam('role') || localStorage.getItem('zh_oauth_role') || '').toLowerCase();
+        if (errMsg) {
+          state.innerHTML = '<div class="alert alert-error">' + UI.esc(errMsg.replace(/\+/g,' ')) + '</div>' +
             '<a href="/index.html?auth=login" class="btn btn-primary btn-block">Back to sign in</a>';
           return;
         }
-        try {
-          var user = await ZH.post('/api/auth/callback', { access_token: access, refresh_token: refresh });
+
+        async function complete(role) {
+          var payload = { access_token: access, refresh_token: refresh, code: code, requested_role: role || '' };
+          var user = await ZH.post('/api/auth/callback', payload);
           ZH.setToken(user.access_token || access);
           ZH.setUser({ id: user.id, email: user.email, role: user.role, full_name: user.full_name, city: user.city, demo: !!user.demo });
+          try { localStorage.removeItem('zh_oauth_role'); } catch (e) {}
           state.innerHTML = '<div class="alert alert-success">Signed in as <strong>' + UI.esc(user.full_name || user.email) + '</strong>.</div>' +
-            '<p class="muted">Taking you to your dashboardâ€¦</p>';
+            '<p class="muted">Taking you to your dashboard…</p>';
           location.href = ZH.homeFor(user.role);
+        }
+
+        try {
+          // PKCE/code flow: exchange code for session via Supabase when running without backend.
+          if (!access && code && window.ZH_SUPABASE_URL && window.ZH_SUPABASE_ANON_KEY && !window.ZH_API_BASE) {
+            var res = await fetch(window.ZH_SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/token?grant_type=pkce', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'apikey': window.ZH_SUPABASE_ANON_KEY },
+              body: JSON.stringify({ auth_code: code, code_verifier: localStorage.getItem('sb-' + (new URL(window.ZH_SUPABASE_URL)).hostname.split('.')[0] + '-auth-token-code-verifier') || '' })
+            });
+            // If PKCE verifier isn't available, fall back to asking user to sign in again.
+            if (res.ok) {
+              var s = await res.json();
+              access = s.access_token || '';
+              refresh = s.refresh_token || refresh;
+            }
+          }
+          if (!access && !code) {
+            state.innerHTML = '<div class="alert alert-error">No sign-in session was returned. Please try again.</div>' +
+              '<a href="/index.html?auth=login" class="btn btn-primary btn-block">Back to sign in</a>';
+            return;
+          }
+          await complete(requestedRole);
         } catch (e) {
-          state.innerHTML = '<div class="alert alert-error">' + UI.esc(e.message) + '</div>' +
+          if (e && e.status === 409) {
+            state.innerHTML = '<div class="alert alert-info">Choose your account type to finish Google sign-up.</div>' +
+              '<div class="field" style="margin-top:14px"><label>Continue as</label><div class="role-pick" style="margin-top:8px">' +
+              '<label class="role-option"><input type="radio" name="google-role" value="donor" checked><span><strong>Donor</strong><small>I want to share food</small></span></label>' +
+              '<label class="role-option"><input type="radio" name="google-role" value="receiver"><span><strong>Receiver</strong><small>I need food support</small></span></label>' +
+              '</div></div>' +
+              '<button id="finish-google" class="btn btn-primary btn-block" style="margin-top:16px">Continue</button>' +
+              '<p id="role-err" class="small muted" style="margin-top:10px"></p>';
+            document.getElementById('finish-google').onclick = async function () {
+              var pick = document.querySelector('input[name="google-role"]:checked');
+              var role = pick ? pick.value : '';
+              var err = document.getElementById('role-err');
+              this.disabled = true; this.textContent = 'Finishing…';
+              try { await complete(role); }
+              catch (e2) { err.textContent = (e2 && e2.message) || 'Could not finish sign-up.'; this.disabled = false; this.textContent = 'Continue'; }
+            };
+            return;
+          }
+          state.innerHTML = '<div class="alert alert-error">' + UI.esc((e && e.message) || 'Sign-in failed.') + '</div>' +
             '<a href="/index.html?auth=login" class="btn btn-primary btn-block">Back to sign in</a>';
         }
       }

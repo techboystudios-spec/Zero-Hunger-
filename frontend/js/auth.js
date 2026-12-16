@@ -1,7 +1,6 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Zero Hunger — unified authentication UI.
-   Email/password, Google OAuth, forgot password and password visibility.
-   Role is resolved by the C++ backend after every successful sign-in.
+   Works with Supabase directly (Vercel-only) or optional C++ backend.
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -156,41 +155,34 @@
         full_name: name, email: email, password: password, role: roleEl.value,
         city: UI.val('auth-city'), phone: UI.val('auth-phone')
       };
-      if (roleEl.value === 'donor') payload.business_name = UI.val('auth-org') || name;
-      else payload.organization_name = UI.val('auth-org') || name;
-      var regBtn = e.target.querySelector('[type="submit"]');
-      regBtn.disabled = true; regBtn.textContent = 'Creating account…';
+      var btnR = e.target.querySelector('[type="submit"]');
+      btnR.disabled = true; btnR.textContent = 'Creating account…';
       try {
         var reg = await ZH.post('/api/auth/register', payload);
-        if (reg.demo) {
-          ok('Demo account created. You can sign in now.');
-          setTimeout(function () { setMode('login'); }, 900);
-        } else {
-          ok(reg.message || 'Account created. Check your email to verify, then sign in.');
-          setTimeout(function () { setMode('login'); }, 1400);
-        }
-      } catch (err) { fail(err.message); }
-      regBtn.disabled = false; regBtn.textContent = 'Create My Account';
+        if (reg.needs_confirmation) { ok(reg.message || 'Account created. Check your email to confirm, then sign in.'); btnR.disabled = false; btnR.textContent = 'Create My Account'; return; }
+        ok('Account created. Signing you in…');
+        var user = await ZH.login(email, password, roleEl.value);
+        location.href = ZH.homeFor(user.role);
+      } catch (err) { fail(err.message); btnR.disabled = false; btnR.textContent = 'Create My Account'; }
       return;
     }
 
-    var loginBtn = e.target.querySelector('[type="submit"]');
-    loginBtn.disabled = true; loginBtn.textContent = 'Signing in…';
+    var btnL = e.target.querySelector('[type="submit"]');
+    btnL.disabled = true; btnL.textContent = 'Signing in…';
     try {
-      var user = await ZH.login(email, password);
-      UI.toast('Welcome, ' + (user.full_name || user.email) + '!', 'success', 'Signed in');
-      close();
-      location.href = ZH.homeFor(user.role);
-    } catch (err) {
-      fail(err.message);
-      loginBtn.disabled = false; loginBtn.textContent = 'Sign In';
-    }
+      var u = await ZH.login(email, password);
+      location.href = ZH.homeFor(u.role);
+    } catch (err) { fail(err.message); btnL.disabled = false; btnL.textContent = 'Sign In'; }
   }
 
   async function startGoogle() {
     UI.hideMessage(msgEl);
     try {
-      var r = await ZH.get('/api/auth/google');
+      var roleEl = document.querySelector('input[name="auth-role"]:checked');
+      var role = (mode === 'register' && roleEl && ['donor','receiver'].indexOf(roleEl.value) >= 0) ? roleEl.value : '';
+      try { if (role) localStorage.setItem('zh_oauth_role', role); else localStorage.removeItem('zh_oauth_role'); } catch (e) {}
+      var path = '/api/auth/google' + (role ? ('?role=' + encodeURIComponent(role)) : '');
+      var r = await ZH.get(path);
       if (!r.url) return fail(r.message || 'Google sign-in is not configured yet.');
       location.href = r.url;
     } catch (err) { fail(err.message); }
@@ -201,48 +193,49 @@
     setMode(next || 'login');
     if (role && ['donor', 'receiver'].indexOf(role) >= 0) {
       var radio = document.querySelector('input[name="auth-role"][value="' + role + '"]');
-      if (radio) {
-        radio.checked = true;
-        var label = document.getElementById('auth-org-field');
-        if (label) label.querySelector('label').textContent = role === 'donor' ? 'Business name' : 'Organisation name';
-      }
+      if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
     }
     root.classList.add('open');
     root.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    setTimeout(function () { var el = document.getElementById('auth-email'); if (el) el.focus(); }, 60);
+    var first = document.getElementById('auth-email') || document.getElementById('auth-name');
+    if (first) first.focus();
   }
 
   function close() {
     if (!root) return;
     root.classList.remove('open');
     root.setAttribute('aria-hidden', 'true');
-    if (!document.querySelector('.modal-overlay.open')) document.body.style.overflow = '';
+    document.body.style.overflow = '';
   }
 
   function init() {
-    root = document.createElement('div');
-    root.innerHTML = template();
-    document.body.appendChild(root.firstElementChild);
-    root = document.getElementById('auth-overlay');
+    var mount = document.createElement('div');
+    mount.innerHTML = template();
+    root = mount.firstChild;
+    document.body.appendChild(root);
     msgEl = document.getElementById('auth-message');
     document.getElementById('auth-close').onclick = close;
     root.addEventListener('click', function (e) { if (e.target === root) close(); });
-    document.querySelectorAll('.auth-tabs button').forEach(function (b) {
-      b.onclick = function () { setMode(b.dataset.mode); };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    root.querySelectorAll('.auth-tabs button').forEach(function (btn) {
+      btn.onclick = function () { setMode(btn.dataset.mode); };
     });
     setMode('login');
-    global.openAuth = open;
-    global.closeAuth = close;
 
-    var hash = location.hash.replace(/^#/, '');
-    var q = new URLSearchParams(location.search).get('auth');
-    if (hash === 'auth' || q === 'login' || q === 'required') open('login');
-    else if (q === 'register') open('register');
-    else if (q === 'donor' || q === 'receiver') open('register', q);
-    if (q === 'success') UI.toast('You are signed in.', 'success', 'Welcome');
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-auth]');
+      if (!t) return;
+      e.preventDefault();
+      open(t.dataset.auth, t.dataset.role || null);
+    });
+
+    var params = new URLSearchParams(location.search);
+    if (params.get('auth')) {
+      open(params.get('auth'), params.get('role'));
+      history.replaceState({}, '', location.pathname + location.hash);
+    }
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  global.AuthUI = { init: init, open: open, close: close };
 })(window);
