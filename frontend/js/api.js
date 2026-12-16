@@ -370,8 +370,24 @@
     var u = await sbMe(); if (!u) throw err('Authentication required.', 401);
     var reqs = await sbMyRequests();
     var available = [];
-    try { available = await sbPublicDonations(); } catch(e) {}
-    return { total_requests: reqs.length, pending_requests: reqs.filter(function(r){return r.status==='pending';}).length, approved_requests: reqs.filter(function(r){return r.status==='approved';}).length, collected_requests: reqs.filter(function(r){return r.status==='collected';}).length, available_donations: available, requests: reqs, demo:false };
+    try { available = await sbListDonations('/api/donations'); } catch(e) { try { available = await sbPublicDonations(); } catch(e2) {} }
+    available = Array.isArray(available) ? available : [];
+    reqs = Array.isArray(reqs) ? reqs : [];
+    var pending = reqs.filter(function(r){ return r.status === 'pending'; }).length;
+    var approved = reqs.filter(function(r){ return ['approved','ready_for_collection'].indexOf(r.status) >= 0; }).length;
+    var collected = reqs.filter(function(r){ return r.status === 'collected'; }).length;
+    return {
+      available_donations: available.length,
+      available_donations_list: available,
+      submitted_requests: reqs.length,
+      total_requests: reqs.length,
+      pending_requests: pending,
+      approved_requests: approved,
+      completed_collections: collected,
+      collected_requests: collected,
+      requests: reqs,
+      demo: false
+    };
   }
 
   async function sbAdminDashboard() {

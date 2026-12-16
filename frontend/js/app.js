@@ -1,5 +1,5 @@
-/* ==========================================================================
-   Zero Hunger — one authenticated application shell.
+﻿/* ==========================================================================
+   Zero Hunger â€” one authenticated application shell.
    Hash routes: #/donor/*, #/receiver/*, #/admin/*
    Role is verified by the C++ API before any dashboard is rendered.
    ========================================================================== */
@@ -88,7 +88,7 @@
     var body = rows.map(function (r) {
       return '<tr>' + cols.map(function (c) {
         var value = typeof c.render === 'function' ? c.render(r) : r[c.key];
-        return '<td' + (c.strong ? ' class="cell-strong"' : '') + '>' + (value == null ? '—' : value) + '</td>';
+        return '<td' + (c.strong ? ' class="cell-strong"' : '') + '>' + (value == null ? 'â€”' : value) + '</td>';
       }).join('') + '</tr>';
     }).join('');
     return '<div class="table-scroll"><table class="data-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
@@ -145,7 +145,7 @@
     var expiry = all(ins.expiry_watch || ins.expiry_watchlist || []);
     return '<div class="grid-2">' +
       panel('Where DSA is used in the app',
-        '<p class="muted">These structures run in C++ on real application records — not only in the lab.</p>' +
+        '<p class="muted">These structures run in C++ on real application records â€” not only in the lab.</p>' +
         '<div class="chip-row">' + (used.length ? used.map(function (u) { return '<span class="chip">' + esc(typeof u === 'string' ? u : (u.name || JSON.stringify(u))) + '</span>'; }).join('') : '<span class="chip">No recent records</span>') + '</div>',
         { sub: 'Simple structures, practical jobs' }) +
       panel('Pending review order (Queue)',
@@ -187,14 +187,14 @@
       { label: 'Status', render: function (d) { return UI.statusPill(d.status); } },
       { label: 'Deadline', render: function (d) { return esc(UI.fmtDate(d.safe_collection_deadline)); } }
     ];
-    if (withOwner) cols.splice(1, 0, { label: 'Owner', render: function (d) { return esc((d.donors && (d.donors.business_name || d.donors.full_name)) || d.donor_id || '—'); } });
+    if (withOwner) cols.splice(1, 0, { label: 'Owner', render: function (d) { return esc((d.donors && (d.donors.business_name || d.donors.full_name)) || d.donor_id || 'â€”'); } });
     return cols;
   }
 
   function requestColumns(forDonor) {
     var cols = [
-      { label: 'Food', render: function (r) { return esc((r.donations && r.donations.food_name) || r.food_name || r.donation_id || '—'); }, strong: true },
-      { label: forDonor ? 'Receiver' : 'Requested', render: function (r) { return forDonor ? esc((r.receivers && r.receivers.organization_name) || r.receiver_id || '—') : esc(r.requested_quantity); } },
+      { label: 'Food', render: function (r) { return esc((r.donations && r.donations.food_name) || r.food_name || r.donation_id || 'â€”'); }, strong: true },
+      { label: forDonor ? 'Receiver' : 'Requested', render: function (r) { return forDonor ? esc((r.receivers && r.receivers.organization_name) || r.receiver_id || 'â€”') : esc(r.requested_quantity); } },
       { label: 'Approved', key: 'approved_quantity' },
       { label: 'Status', render: function (r) { return UI.statusPill(r.status); } },
       { label: 'Date', render: function (r) { return esc(UI.fmtDate(r.created_at)); } }
@@ -206,8 +206,8 @@
 
   async function donorOverview() {
     view().innerHTML = '<div id="dash-stats">' + statGrid([
-      statCard('Loading', '…', 'chart'), statCard('Loading', '…', 'box'), statCard('Loading', '…', 'users'), statCard('Loading', '…', 'check')
-    ]) + '</div><div class="loading-block"><div class="spinner"></div><span>Loading donor dashboard…</span></div>';
+      statCard('Loading', 'â€¦', 'chart'), statCard('Loading', 'â€¦', 'box'), statCard('Loading', 'â€¦', 'users'), statCard('Loading', 'â€¦', 'check')
+    ]) + '</div><div class="loading-block"><div class="spinner"></div><span>Loading donor dashboardâ€¦</span></div>';
     try {
       var d = await ZH.get('/api/donor/dashboard');
       lastDonations = all(d.recent_donations);
@@ -229,7 +229,7 @@
   async function loadInsights(hostId) {
     var host = qs(hostId);
     if (!host) return;
-    host.innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Computing app insights in C++…</span></div>';
+    host.innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Computing app insights in C++â€¦</span></div>';
     try { var ins = await ZH.get('/api/app-insights'); host.innerHTML = renderInsights(ins); }
     catch (e) { host.innerHTML = panel('Data structures', '<p class="muted">Insights are unavailable: ' + esc(e.message) + '</p>'); }
   }
@@ -287,7 +287,7 @@
       image_url: uploadedImageUrl, food_safety_confirmed: true
     };
     var btn = e.target.querySelector('[type="submit"]');
-    btn.disabled = true; btn.textContent = 'Publishing…';
+    btn.disabled = true; btn.textContent = 'Publishingâ€¦';
     try {
       await ZH.post('/api/donations', body);
       UI.toast('Your donation is now visible to receivers.', 'success', 'Donation published');
@@ -301,7 +301,7 @@
     if (!input || !input.files || !input.files[0]) return showGlobal('Choose a photo first.', 'error');
     var file = input.files[0];
     if (file.size > 5 * 1024 * 1024) return showGlobal('Photo must be 5 MB or smaller.', 'error');
-    status.textContent = 'Uploading…';
+    status.textContent = 'Uploadingâ€¦';
     try {
       var dataUrl = await new Promise(function (resolve, reject) {
         var reader = new FileReader(); reader.onload = function () { resolve(reader.result); }; reader.onerror = reject; reader.readAsDataURL(file);
@@ -314,19 +314,27 @@
   }
 
   async function donorDonations() {
-    view().innerHTML = '<div class="panel"><div class="loading-block"><div class="spinner"></div><span>Loading your donations…</span></div></div>';
+    view().innerHTML = '<div class="panel"><div class="loading-block"><div class="spinner"></div><span>Loading your donations...</span></div></div>';
     try {
       var d = all(await ZH.get('/api/donations/my'));
       lastDonations = d;
-      view().innerHTML = panel('All donations', table(donationColumns(), d, 'You have not posted any donations.'), {
-        flush: true, actions: action('New donation', 'goto', 'create', 'btn-primary')
+      var cols = donationColumns().concat([{ label: 'Action', render: function (row) {
+        var out = [];
+        if (['available', 'partially_reserved'].indexOf(row.status) >= 0) out.push(action('Edit', 'edit-donation', row.id, 'btn-outline'));
+        if (row.status !== 'completed') out.push(action('Delete', 'delete-donation', row.id, 'btn-outline'));
+        return out.length ? actionsHtml(out) : '<span class="muted small">-</span>';
+      } }]);
+      view().innerHTML = panel('All donations', table(cols, d, 'You have not posted any donations yet.'), {
+        flush: true,
+        sub: 'Newly published donations appear here immediately.',
+        actions: action('New donation', 'goto', 'create', 'btn-primary')
       });
       bindActions(view());
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
 
   async function donorStatus() {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Tracking donation status…</span></div>';
+    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Tracking donation statusâ€¦</span></div>';
     try {
       var d = all(await ZH.get('/api/donations/my'));
       var counts = {};
@@ -338,7 +346,7 @@
   }
 
   async function donorRequests() {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading incoming requests…</span></div>';
+    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading incoming requestsâ€¦</span></div>';
     try {
       var d = await ZH.get('/api/donor/dashboard');
       lastRequests = all(d.requests);
@@ -354,11 +362,22 @@
   }
 
   async function donorHistory() {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading history…</span></div>';
+    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading donation history...</span></div>';
     try {
       var d = all(await ZH.get('/api/donations/my'));
-      var done = d.filter(function (x) { return ['completed', 'expired', 'withdrawn', 'reserved'].indexOf(x.status) >= 0; });
-      view().innerHTML = panel('Past donations', table(donationColumns(), done, 'No completed or archived donations yet.'), { flush: true });
+      lastDonations = d;
+      var cols = donationColumns().concat([{ label: 'Action', render: function (row) {
+        var out = [];
+        if (['available', 'partially_reserved'].indexOf(row.status) >= 0) out.push(action('Edit', 'edit-donation', row.id, 'btn-outline'));
+        if (row.status !== 'completed') out.push(action('Delete', 'delete-donation', row.id, 'btn-outline'));
+        return out.length ? actionsHtml(out) : '<span class="muted small">-</span>';
+      } }]);
+      view().innerHTML = panel('Donation history', table(cols, d, 'No donation history yet. Publish a donation to see it here.'), {
+        flush: true,
+        sub: 'Every donation you publish is listed here.',
+        actions: action('New donation', 'goto', 'create', 'btn-primary')
+      });
+      bindActions(view());
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
 
@@ -415,18 +434,38 @@
   /* ---------------- RECEIVER ---------------- */
 
   async function receiverOverview() {
-    view().innerHTML = statGrid([statCard('Loading', '…'), statCard('Loading', '…'), statCard('Loading', '…'), statCard('Loading', '…')]) +
-      '<div class="loading-block"><div class="spinner"></div><span>Loading receiver dashboard…</span></div>';
+    view().innerHTML = statGrid([statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...')]) +
+      '<div class="loading-block"><div class="spinner"></div><span>Loading receiver dashboard...</span></div>';
     try {
       var d = await ZH.get('/api/receiver/dashboard');
       lastRequests = all(d.requests);
+      var availableList = all(d.available_donations_list || d.available || []);
+      if (!availableList.length) {
+        try { availableList = all(await ZH.get('/api/donations')); } catch (e2) { availableList = []; }
+      }
+      lastDonations = availableList;
+      var availableCount = (d.available_donations != null && !Array.isArray(d.available_donations)) ? d.available_donations : availableList.length;
       view().innerHTML = statGrid([
-        statCard('Available food', d.available_donations, 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)'),
-        statCard('Submitted requests', d.submitted_requests, 'bell'),
+        statCard('Available food', availableCount, 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)'),
+        statCard('Submitted requests', d.submitted_requests != null ? d.submitted_requests : d.total_requests, 'bell'),
         statCard('Approved', d.approved_requests, 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)'),
-        statCard('Collections', d.completed_collections, 'box')
-      ]) + panel('Recent requests', table(requestColumns(false), lastRequests.slice(0, 6), 'No requests yet. Browse food to get started.'),
-        { flush: true, actions: action('Browse food', 'goto', 'browse', 'btn-primary') }) + '<div id="insights"></div>';
+        statCard('Collections', d.completed_collections != null ? d.completed_collections : d.collected_requests, 'box')
+      ]) + panel('Available food from donors', (availableList.length
+          ? '<div class="item-grid">' + availableList.slice(0, 6).map(function (food) {
+              var img = food.image_url ? '<img src="' + esc(food.image_url) + '" alt="Photo of ' + esc(food.food_name || 'donated food') + '" width="600" height="300" loading="lazy">' : '<div style="height:150px;display:grid;place-items:center;color:var(--teal)">' + UI.icon('leaf') + '</div>';
+              return '<article class="item-card">' + img + '<div class="item-body">' +
+                '<h4>' + esc(food.food_name) + '</h4>' +
+                '<p>' + esc(catLabel(food.category)) + ' ? ' + esc(food.city || '?') + '</p>' +
+                '<p><strong>' + esc(qty(food)) + ' ' + esc(food.quantity_unit || food.unit || '') + '</strong> available</p>' +
+                '<p class="small">' + UI.icon('clock') + ' ' + esc(UI.fmtDate(food.safe_collection_deadline)) + '</p>' +
+                '<div class="item-actions">' + action('Request food', 'request-donation', food.id, 'btn-primary btn-sm') + '</div>' +
+                '</div></article>';
+            }).join('') + '</div>'
+          : '<div class="empty-state">' + UI.icon('box') + '<strong>No food available right now</strong><span>When donors publish food, it will appear here.</span></div>'),
+        { sub: 'Live listings published by donors', actions: action('Browse all food', 'goto', 'browse', 'btn-primary') }) +
+        panel('Recent requests', table(requestColumns(false), lastRequests.slice(0, 6), 'No requests yet. Browse food to get started.'), { flush: true, actions: action('View all requests', 'goto', 'requests', 'btn-outline') }) +
+        '<div id="insights"></div>';
+      bindActions(view());
       loadInsights('insights');
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
@@ -445,7 +484,7 @@
   }
 
   async function receiverBrowse() {
-    view().innerHTML = browseForm() + '<div id="browse-results"><div class="loading-block"><div class="spinner"></div><span>Browsing available food…</span></div></div>';
+    view().innerHTML = browseForm() + '<div id="browse-results"><div class="loading-block"><div class="spinner"></div><span>Browsing available foodâ€¦</span></div></div>';
     bindActions(view());
     try {
       lastDonations = all(await ZH.get('/api/donations'));
@@ -461,7 +500,7 @@
         var img = d.image_url ? '<img src="' + esc(d.image_url) + '" alt="Photo of ' + esc(d.food_name || 'donated food') + '" width="600" height="300" loading="lazy">' : '<div style="height:150px;display:grid;place-items:center;color:var(--teal)">' + UI.icon('leaf') + '</div>';
         return '<article class="item-card">' + img + '<div class="item-body">' +
           '<h4>' + esc(d.food_name) + (d.match_score ? ' <span class="badge badge-success">Match ' + Number(d.match_score).toFixed(2) + '</span>' : '') + '</h4>' +
-          '<p>' + esc(catLabel(d.category)) + ' · ' + esc(d.city || '—') + '</p>' +
+          '<p>' + esc(catLabel(d.category)) + ' Â· ' + esc(d.city || 'â€”') + '</p>' +
           '<p><strong>' + esc(qty(d)) + ' ' + esc(d.quantity_unit || d.unit || '') + '</strong> available</p>' +
           '<p class="small">' + UI.icon('clock') + ' ' + esc(UI.fmtDate(d.safe_collection_deadline)) + '</p>' +
           (d.pickup_address ? '<p class="small muted">Pickup: ' + esc(d.pickup_address) + '</p>' : '') +
@@ -490,7 +529,7 @@
 
   async function recommendations() {
     var host = qs('browse-results');
-    UI.loading(host, 'Ranking donations with the C++ matching engine…');
+    UI.loading(host, 'Ranking donations with the C++ matching engineâ€¦');
     try {
       var r = await ZH.get('/api/recommendations?category=' + encodeURIComponent(UI.val('bf-category')) +
         '&city=' + encodeURIComponent(UI.val('bf-city')) + '&quantity=' + encodeURIComponent(UI.val('bf-min') || '0'));
@@ -503,7 +542,7 @@
   function requestModal(id) {
     var d = lastDonations.filter(function (x) { return x.id === id; })[0] || {};
     var max = Number(qty(d)) || 1;
-    var body = '<p class="muted">' + esc(d.food_name || 'Food') + ' — up to <strong>' + esc(max) + ' ' + esc(d.quantity_unit || '') + '</strong> available.</p>' +
+    var body = '<p class="muted">' + esc(d.food_name || 'Food') + ' â€” up to <strong>' + esc(max) + ' ' + esc(d.quantity_unit || '') + '</strong> available.</p>' +
       '<div class="form-grid">' +
       field('Quantity needed *', input('r-qty', 'number', max, '', 'min="0.1" max="' + max + '" step="0.1"')) +
       field('Preferred collection time', input('r-time', 'datetime-local', isoLocal(6))) +
@@ -528,7 +567,7 @@
   }
 
   async function receiverRequests(approvedOnly) {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading your requests…</span></div>';
+    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading your requestsâ€¦</span></div>';
     try {
       var d = all(await ZH.get('/api/requests/my'));
       lastRequests = d;
@@ -536,7 +575,7 @@
       var cols = requestColumns(false).concat([{ label: 'Action', render: function (r) {
         var out = [];
         if (r.status === 'approved' || r.status === 'ready_for_collection') out.push(action('Confirm collection', 'collect-request', r.id, 'btn-primary'));
-        return out.length ? actionsHtml(out) : '<span class="muted small">—</span>';
+        return out.length ? actionsHtml(out) : '<span class="muted small">â€”</span>';
       } }]);
       view().innerHTML = panel(approvedOnly ? 'Approved requests' : 'All requests', table(cols, items, approvedOnly ? 'No approved requests yet.' : 'You have not submitted any requests.'), { flush: true });
       bindActions(view());
@@ -544,7 +583,7 @@
   }
 
   async function receiverHistory() {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading collection history…</span></div>';
+    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading collection historyâ€¦</span></div>';
     try {
       var d = all(await ZH.get('/api/requests/my'));
       var done = d.filter(function (r) { return ['collected', 'cancelled', 'rejected'].indexOf(r.status) >= 0; });
@@ -555,8 +594,8 @@
   /* ---------------- ADMIN ---------------- */
 
   async function adminOverview() {
-    view().innerHTML = statGrid([statCard('Loading', '…'), statCard('Loading', '…'), statCard('Loading', '…'), statCard('Loading', '…')]) +
-      '<div class="loading-block"><div class="spinner"></div><span>Loading platform overview…</span></div>';
+    view().innerHTML = statGrid([statCard('Loading', 'â€¦'), statCard('Loading', 'â€¦'), statCard('Loading', 'â€¦'), statCard('Loading', 'â€¦')]) +
+      '<div class="loading-block"><div class="spinner"></div><span>Loading platform overviewâ€¦</span></div>';
     try {
       var d = await ZH.get('/api/admin/dashboard');
       view().innerHTML = statGrid([
@@ -587,14 +626,14 @@
     donors: { endpoint: '/api/admin/donors', cols: [
       { label: 'Business', render: function (r) { return esc(r.business_name || (r.profiles && r.profiles.full_name) || r.id); }, strong: true },
       { label: 'Owner', key: 'owner_name' }, { label: 'Category', key: 'business_category' },
-      { label: 'Email', render: function (r) { return esc(r.profiles ? r.profiles.email : '—'); } },
+      { label: 'Email', render: function (r) { return esc(r.profiles ? r.profiles.email : 'â€”'); } },
       { label: 'Status', render: function (r) { return UI.statusPill(r.profiles ? r.profiles.verification_status : r.verification_status); } },
       { label: 'Action', render: function (r) { return action('Review', 'verify-user', r.id, 'btn-outline'); } }
     ] },
     receivers: { endpoint: '/api/admin/receivers', cols: [
       { label: 'Organisation', render: function (r) { return esc(r.organization_name || (r.profiles && r.profiles.full_name) || r.id); }, strong: true },
-      { label: 'Type', key: 'receiver_type' }, { label: 'Email', render: function (r) { return esc(r.profiles ? r.profiles.email : '—'); } },
-      { label: 'City', render: function (r) { return esc(r.profiles ? r.profiles.city : '—'); } },
+      { label: 'Type', key: 'receiver_type' }, { label: 'Email', render: function (r) { return esc(r.profiles ? r.profiles.email : 'â€”'); } },
+      { label: 'City', render: function (r) { return esc(r.profiles ? r.profiles.city : 'â€”'); } },
       { label: 'Status', render: function (r) { return UI.statusPill(r.profiles ? r.profiles.verification_status : r.verification_status); } },
       { label: 'Action', render: function (r) { return action('Review', 'verify-user', r.id, 'btn-outline'); } }
     ] },
@@ -609,7 +648,7 @@
 
   async function adminList(type) {
     var def = ADMIN_LISTS[type];
-    view().innerHTML = '<div class="panel"><div class="loading-block"><div class="spinner"></div><span>Loading ' + esc(type) + '…</span></div></div>';
+    view().innerHTML = '<div class="panel"><div class="loading-block"><div class="spinner"></div><span>Loading ' + esc(type) + 'â€¦</span></div></div>';
     try {
       var d = await ZH.get(def.endpoint);
       var rows = all(Array.isArray(d) ? d : (d.items || d.requests || d.donations || d.activity_logs || []));
@@ -621,7 +660,7 @@
   }
 
   async function adminReports() {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Building reports from live data…</span></div>';
+    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Building reports from live dataâ€¦</span></div>';
     try {
       var d = await ZH.get('/api/admin/dashboard');
       var keys = ['total_donors', 'total_receivers', 'total_donations', 'available_donations', 'pending_requests', 'approved_requests', 'completed_collections', 'expired_donations'];
@@ -781,3 +820,4 @@
     renderRoute();
   });
 })();
+

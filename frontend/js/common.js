@@ -125,7 +125,7 @@
     if (!host) return;
     host.innerHTML = '<footer class="site-footer"><div class="container"><div class="footer-grid">' +
       '<div class="footer-brand"><a href="/index.html" class="brand"><span class="brand-mark">' + icon('leaf') + '</span><span>Zero Hunger</span></a><p>Connecting surplus food with people who need it. A simple, secure platform for sharing food and reducing waste.</p></div>' +
-      '<div class="footer-col"><h4>Explore</h4><a href="/index.html#how">How it works</a><a href="/index.html#categories">Donation types</a><a href="/index.html#donations">Available food</a><a href="/dsa-lab.html">DSA Lab</a></div>' +
+      '<div class="footer-col"><h4>Explore</h4><a href="/index.html#how">How it works</a><a href="/index.html#categories">Donation types</a><a href="/index.html#donations">Available food</a></div>' +
       '<div class="footer-col"><h4>Get involved</h4><a href="/index.html#auth" data-auth="register">Register as donor</a><a href="/index.html#auth" data-auth="register">Register as receiver</a><a href="/index.html#contact">Contact</a></div>' +
       '<div class="footer-col"><h4>Contact</h4><span>Email: <a href="mailto:techboystudios@gmail.com">techboystudios@gmail.com</a></span><span id="footer-social"></span><span>Save food. Share hope. Reduce waste.</span></div>' +
       '</div><div class="footer-bottom"><span>© ' + new Date().getFullYear() + ' Zero Hunger.</span><span>Made for communities that care.</span></div></div></footer>';
@@ -136,17 +136,17 @@
     donor: [
       ['overview','Overview','home'], ['create','Create New Donation','plus'], ['donations','My Donations','list'],
       ['status','Donation Status','chart'], ['requests','Receiver Requests','users'], ['history','Donation History','clock'],
-      ['profile','Profile Settings','settings'], ['dsa','DSA Lab','code']
+      ['profile','Profile Settings','settings']
     ],
     receiver: [
       ['overview','Overview','home'], ['browse','Browse Available Food','search'], ['requests','My Requests','list'],
-      ['approved','Approved Requests','check'], ['history','Collection History','clock'], ['profile','Profile Settings','settings'], ['dsa','DSA Lab','code']
+      ['approved','Approved Requests','check'], ['history','Collection History','clock'], ['profile','Profile Settings','settings']
     ],
     admin: [
       ['overview','Overview','home'], ['users','User Management','users'], ['donors','Donor Management','building'],
       ['receivers','Receiver Management','heart'], ['donations','Donation Management','box'], ['requests','Food Requests','list'],
       ['reports','Reports','chart'], ['logs','Activity Logs','log'], ['disputes','Disputes','shield'],
-      ['profile','Profile Settings','settings'], ['dsa','DSA Lab','code']
+      ['profile','Profile Settings','settings']
     ]
   };
   function renderAppSidebar(role, active) {
@@ -156,7 +156,7 @@
     var items = APP_NAV[role] || [];
     host.innerHTML = '<a href="/index.html" class="brand"><span class="brand-mark">' + icon('leaf') + '</span><span>Zero Hunger<span class="brand-sub">' + esc(role) + ' workspace</span></span></a>' +
       '<div class="sidebar-label">Workspace</div><nav class="sidebar-nav">' + items.map(function (it) {
-        var href = it[0] === 'dsa' ? '/dsa-lab.html' : '#/' + role + '/' + it[0];
+        var href = '#/' + role + '/' + it[0];
         return '<a href="' + href + '" class="' + (it[0] === active ? 'active' : '') + '">' + icon(it[2]) + '<span>' + it[1] + '</span></a>';
       }).join('') + '</nav><div class="sidebar-foot"><div class="user-chip"><div class="user-avatar">' + esc((u.full_name || u.email || 'U').charAt(0).toUpperCase()) + '</div><div><strong>' + esc(u.full_name || u.email || 'User') + '</strong><span>' + esc(role) + '</span></div></div>' +
       '<button class="btn btn-outline btn-block btn-sm" onclick="doLogout()">' + icon('logout') + ' Sign out</button></div></div>';
