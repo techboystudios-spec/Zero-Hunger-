@@ -238,4 +238,6 @@
   }
 
   global.AuthUI = { init: init, open: open, close: close };
+  global.openAuth = open;
+  document.addEventListener('DOMContentLoaded', init);
 })(window);
