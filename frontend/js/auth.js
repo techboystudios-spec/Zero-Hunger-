@@ -239,5 +239,6 @@
 
   global.AuthUI = { init: init, open: open, close: close };
   global.openAuth = open;
-  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })(window);
