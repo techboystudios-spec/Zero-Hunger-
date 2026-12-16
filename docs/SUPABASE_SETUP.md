@@ -13,6 +13,8 @@ This project works in **demo mode** without Supabase. To use real authentication
 
 Re-running the files is safe: they use `create table if not exists`, `create policy ...` and `drop policy if exists` patterns where appropriate.
 
+The same SQL is mirrored under `supabase/migrations/` so Supabase branching can rebuild preview branches. The browser-client grants are included in `database/rls_policies.sql` and in `supabase/migrations/20261216151905_grant_app_table_access.sql`. Keep migration filenames in sync with the project's migration history.
+
 ## 2. Fill in `.env`
 
 Copy `.env.example` to `.env` (`.env` is git-ignored) and set:
