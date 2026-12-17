@@ -348,15 +348,34 @@
   }
 
   async function sbPublicStats() {
-    var stats = { donations_completed: 0, meals_served_estimate: 0, food_saved_kg: 0, active_donors: 0, cities_served: 0, demo: false, source: 'supabase' };
+    var stats = {
+      total_donations: 0,
+      active_donations: 0,
+      completed_donations: 0,
+      verified_donors: 0,
+      verified_receivers: 0,
+      total_quantity_distributed: 0,
+      donations_completed: 0,
+      meals_served_estimate: 0,
+      food_saved_kg: 0,
+      active_donors: 0,
+      cities_served: 0,
+      demo: false,
+      source: 'supabase'
+    };
     if (!hasSupabase()) { stats.note = 'Add Supabase URL and anon key in frontend/js/config.js to load live stats.'; return stats; }
     try {
       var r = await sbFetch('/rest/v1/rpc/public_stats', { method: 'POST', body: {} });
       if (r && typeof r === 'object') {
         var completed = Number(r.completed_donations || r.donations_completed || 0);
-        var total = Number(r.total_donations || 0);
-        stats.donations_completed = completed || total;
-        stats.meals_served_estimate = Number(r.meals_served_estimate || r.meals_served || completed * 4 || 0);
+        stats.total_donations = Number(r.total_donations || 0);
+        stats.active_donations = Number(r.active_donations || 0);
+        stats.completed_donations = completed;
+        stats.verified_donors = Number(r.verified_donors || 0);
+        stats.verified_receivers = Number(r.verified_receivers || 0);
+        stats.total_quantity_distributed = Number(r.total_quantity_distributed || 0);
+        stats.donations_completed = completed;
+        stats.meals_served_estimate = Number(r.meals_served_estimate || r.meals_served || 0);
         stats.food_saved_kg = Number(r.food_saved_kg || 0);
         stats.active_donors = Number(r.active_donors || r.verified_donors || 0);
         stats.cities_served = Number(r.cities_served || 0);

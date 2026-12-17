@@ -27,10 +27,10 @@
     try {
       var d = await ZH.get('/api/public/stats');
       host.innerHTML =
-        statCard(d.total_donations, 'Donations listed', 'box') +
-        statCard(d.active_donations, 'Available right now', 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)') +
-        statCard(d.completed_donations, 'Handovers completed', 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)') +
-        statCard(d.verified_donors + d.verified_receivers, 'Verified community members', 'users', 'color:var(--teal-dark)');
+        statCard(d.total_donations || 0, 'Donations listed', 'box') +
+        statCard(d.active_donations || 0, 'Available right now', 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)') +
+        statCard(d.completed_donations || 0, 'Handovers completed', 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)') +
+        statCard((Number(d.verified_donors) || 0) + (Number(d.verified_receivers) || 0), 'Verified community members', 'users', 'color:var(--teal-dark)');
       note.textContent = d.demo
         ? 'Demo mode: figures come from fictional in-memory sample data and reset when the server restarts.'
         : 'Live figures from Supabase. Updated whenever the page loads.';
@@ -279,5 +279,9 @@
     initHeroTagline();
     loadStats();
     loadDonations();
+    window.addEventListener('pageshow', function (e) { if (e.persisted) loadStats(); });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) loadStats();
+    });
   });
 })(window);
