@@ -143,6 +143,16 @@
     start();
   }
 
+  function bindArticleLinks() {
+    document.querySelectorAll('a[href^="/blog-"]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        var href = link.getAttribute('href');
+        if (href) window.location.assign(href);
+      });
+    });
+  }
+
   function initHeroTagline() {
     var host = document.getElementById('hero-tagline');
     var textEl = document.getElementById('hero-tagline-text');
@@ -264,6 +274,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     renderIcons();
     bindAuthButtons(document);
+    bindArticleLinks();
     initHeroCarousel();
     initHeroTagline();
     loadStats();
