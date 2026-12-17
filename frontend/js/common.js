@@ -97,7 +97,7 @@
 
   var NAV_LINKS = [
     ['#home', 'Home'], ['#how', 'How It Works'], ['#categories', 'Donation Types'],
-    ['#impact', 'Our Impact'], ['#donations', 'Available Food'], ['#about', 'About Us']
+    ['#impact', 'Our Impact'], ['#donations', 'Available Food'], ['#blog', 'Blog'], ['#about', 'About Us']
   ];
   function renderPublicNav() {
     var host = qs('site-nav');
@@ -125,7 +125,7 @@
     if (!host) return;
     host.innerHTML = '<footer class="site-footer"><div class="container"><div class="footer-grid">' +
       '<div class="footer-brand"><a href="/index.html" class="brand"><span class="brand-mark"><img src="/assets/logo.jpeg" alt="Zero Hunger logo" width="38" height="38"></span><span>Zero Hunger</span></a><p>Connecting surplus food with people who need it. A simple, secure platform for sharing food and reducing waste.</p></div>' +
-      '<div class="footer-col"><h4>Explore</h4><a href="/index.html#how">How it works</a><a href="/index.html#categories">Donation types</a><a href="/index.html#donations">Available food</a></div>' +
+      '<div class="footer-col"><h4>Explore</h4><a href="/index.html#how">How it works</a><a href="/index.html#categories">Donation types</a><a href="/index.html#donations">Available food</a><a href="/index.html#blog">Blog</a></div>' +
       '<div class="footer-col"><h4>Get involved</h4><a href="/index.html#auth" data-auth="register">Register as donor</a><a href="/index.html#auth" data-auth="register">Register as receiver</a><a href="/index.html#contact">Contact</a></div>' +
       '<div class="footer-col"><h4>Contact</h4><span>Email: <a href="mailto:techboystudios@gmail.com">techboystudios@gmail.com</a></span><span id="footer-social"></span><span>Save food. Share hope. Reduce waste.</span></div>' +
       '</div><div class="footer-bottom"><span>© ' + new Date().getFullYear() + ' Zero Hunger.</span><span>Made for communities that care.</span></div></div></footer>';
