@@ -19,7 +19,7 @@
   function template() {
     return '<div class="auth-overlay" id="auth-overlay" aria-hidden="true">' +
       '<div class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">' +
-        '<aside class="auth-aside"><img src="/assets/hero-food.jpg" alt="Volunteers sharing surplus food">' +
+        '<aside class="auth-aside"><img src="/assets/carousel/image-1.jpeg" alt="Volunteers sharing surplus food">' +
           '<div class="aside-content"><div><span class="eyebrow" style="color:#fff">Zero Hunger</span>' +
           '<h3>Good food should feed people, not landfills.</h3>' +
           '<p>Join a simple, secure network of donors and receivers working together in your city.</p></div>' +

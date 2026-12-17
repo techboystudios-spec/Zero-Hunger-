@@ -1,21 +1,31 @@
 Image attribution
 =================
 
-All photographs in this folder are free to use under the Unsplash License:
-https://unsplash.com/license
+All photographs in this folder are provided by the project owner unless otherwise noted.
 
-hero-food.jpg / hero-food-small.jpg
-  Source image: https://images.unsplash.com/photo-1649090912661-47bbda70d030
-  Optimised locally into full and small variants.
+carousel/image-1.jpeg ... image-5.jpeg
+  Supplied hero carousel images (community food sharing moments).
+
+blog-donations-community.jpg
+  Supplied blog image: community food donations and volunteers.
+
+blog-restaurant-waste.jpg
+  Supplied blog image: restaurant surplus food and waste reduction.
+
+blog-safe-food-sharing.jpg
+  Supplied blog image: safe food sharing and trusted handovers.
 
 category-restaurant.jpg
-  Source image: https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
+  Supplied category image: restaurant and hotel surplus meals.
 
 category-bakery.jpg
-  Source image: https://images.unsplash.com/photo-1509440159596-0249088772ff
+  Supplied category image: bakery and grocery donation items.
 
 category-community.jpg
-  Source image: https://images.unsplash.com/photo-1488521787991-ed7bbaae773c
+  Supplied category image: household and community food donations.
+
+logo.jpeg
+  Supplied project logo.
 
 The supplied design reference "donation app UI.avif" informed the layout,
 spacing, palette and component style. No unrelated reference text or imagery
