@@ -25,7 +25,7 @@ Copy `.env.example` to `.env` (`.env` is git-ignored) and set:
 | `SUPABASE_ANON_KEY` | Project Settings → API | Publishable/anon key; safe for browser config but keep it in backend config here |
 | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API | **Backend only. Never expose.** |
 | `SUPABASE_JWT_SECRET` | Project Settings → API → JWT Settings | Used for local HS256 token verification |
-| `APP_URL` | Your deployed frontend URL | e.g. `https://zero-hunger.vercel.app` |
+| `APP_URL` | Your deployed frontend URL | e.g. `https://zero-hunger-1122.vercel.app` |
 | `FRONTEND_ORIGIN` | Same as `APP_URL` | Used for CORS |
 | `ZH_SOCIAL_*` | Optional | Footer links; leave blank to hide |
 
