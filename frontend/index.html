@@ -8,9 +8,10 @@
   <meta name="zh-supabase-url" content="">
   <meta name="zh-supabase-anon-key" content="">
   <title>Zero Hunger — Share Surplus Food. Spread Hope. Reduce Waste.</title>
+  <link rel="icon" type="image/jpeg" href="/assets/logo.jpeg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="image" href="/assets/hero-food-small.jpg" media="(max-width: 700px)">
+  <link rel="preload" as="image" href="/assets/carousel/image-1.jpeg">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -44,11 +45,35 @@
           <span class="hero-shape shape-dot"></span>
           <span class="hero-shape shape-ring"></span>
           <span class="hero-shape shape-square"></span>
-          <div class="hero-orbit">
-            <picture>
-              <source media="(max-width: 700px)" srcset="/assets/hero-food-small.jpg">
-              <img src="/assets/hero-food.jpg" alt="Community members preparing and sharing donated food" width="1200" height="1200">
-            </picture>
+          <div class="hero-carousel" id="hero-carousel" aria-label="Community food sharing moments">
+            <div class="hero-orbit">
+              <div class="hero-slide is-active">
+                <img src="/assets/carousel/image-1.jpeg" alt="Community members preparing donated food together" width="1200" height="1200" fetchpriority="high" decoding="async">
+              </div>
+              <div class="hero-slide">
+                <img src="/assets/carousel/image-2.jpeg" alt="Fresh surplus food ready to be shared with the community" width="1200" height="1200" loading="lazy" decoding="async">
+              </div>
+              <div class="hero-slide">
+                <img src="/assets/carousel/image-3.jpeg" alt="Volunteers organizing food donations for collection" width="1200" height="1200" loading="lazy" decoding="async">
+              </div>
+              <div class="hero-slide">
+                <img src="/assets/carousel/image-4.jpeg" alt="Shared meals and groceries being distributed locally" width="1200" height="1200" loading="lazy" decoding="async">
+              </div>
+              <div class="hero-slide">
+                <img src="/assets/carousel/image-5.jpeg" alt="Neighbours receiving food support through the community" width="1200" height="1200" loading="lazy" decoding="async">
+              </div>
+              <div class="hero-carousel-badge">
+                <span class="hero-carousel-badge-dot"></span>
+                <span id="hero-carousel-label">Community moments</span>
+              </div>
+            </div>
+            <div class="hero-carousel-dots" aria-label="Slide navigation">
+              <button type="button" class="hero-dot is-active" data-slide="0" aria-label="Show image 1" aria-current="true"></button>
+              <button type="button" class="hero-dot" data-slide="1" aria-label="Show image 2"></button>
+              <button type="button" class="hero-dot" data-slide="2" aria-label="Show image 3"></button>
+              <button type="button" class="hero-dot" data-slide="3" aria-label="Show image 4"></button>
+              <button type="button" class="hero-dot" data-slide="4" aria-label="Show image 5"></button>
+            </div>
           </div>
           <div class="float-card one"><span class="dot" data-icon="check"></span> Food safely shared</div>
           <div class="float-card two"><span class="dot" data-icon="heart"></span> Neighbours supported</div>

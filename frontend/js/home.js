@@ -83,6 +83,66 @@
     });
   }
 
+  function initHeroCarousel() {
+    var root = document.getElementById('hero-carousel');
+    if (!root) return;
+    var slides = Array.prototype.slice.call(root.querySelectorAll('.hero-slide'));
+    var dots = Array.prototype.slice.call(root.querySelectorAll('.hero-dot'));
+    var label = document.getElementById('hero-carousel-label');
+    var captions = [
+      'Community moments',
+      'Fresh food, shared fast',
+      'Care in every handover',
+      'Local support in action',
+      'Hope delivered together'
+    ];
+    if (slides.length < 2) return;
+    var index = 0;
+    var timer = null;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function show(next) {
+      index = (next + slides.length) % slides.length;
+      slides.forEach(function (slide, i) { slide.classList.toggle('is-active', i === index); });
+      dots.forEach(function (dot, i) {
+        var active = i === index;
+        dot.classList.toggle('is-active', active);
+        if (active) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+      if (label) label.textContent = captions[index] || captions[0];
+    }
+
+    function start() {
+      if (reduce || timer) return;
+      timer = window.setInterval(function () { show(index + 1); }, 5000);
+    }
+    function stop() {
+      if (!timer) return;
+      window.clearInterval(timer);
+      timer = null;
+    }
+
+    dots.forEach(function (dot) {
+      dot.addEventListener('click', function () {
+        show(Number(dot.getAttribute('data-slide') || 0));
+        stop();
+        start();
+      });
+    });
+
+    root.addEventListener('mouseenter', stop);
+    root.addEventListener('mouseleave', start);
+    root.addEventListener('focusin', stop);
+    root.addEventListener('focusout', start);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stop(); else start();
+    });
+
+    show(0);
+    start();
+  }
+
   global.applySocialLinks = async function () {
     var host = document.getElementById('footer-social');
     if (!host) return;
@@ -104,6 +164,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     renderIcons();
     bindAuthButtons(document);
+    initHeroCarousel();
     loadStats();
     loadDonations();
   });

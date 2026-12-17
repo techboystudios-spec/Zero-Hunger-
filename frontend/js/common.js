@@ -103,7 +103,7 @@
     var host = qs('site-nav');
     if (!host) return;
     host.innerHTML = '<header class="site-header"><div class="nav-container">' +
-      '<a href="/index.html" class="brand"><span class="brand-mark">' + icon('leaf') + '</span><span>Zero Hunger<span class="brand-sub">Food Rescue Platform</span></span></a>' +
+      '<a href="/index.html" class="brand"><span class="brand-mark"><img src="/assets/logo.jpeg" alt="Zero Hunger logo" width="38" height="38"></span><span>Zero Hunger<span class="brand-sub">Food Rescue Platform</span></span></a>' +
       '<nav class="nav-links">' + NAV_LINKS.map(function (l) { return '<a href="' + l[0] + '">' + l[1] + '</a>'; }).join('') + '</nav>' +
       '<div class="nav-actions"><a href="/index.html#auth" class="btn btn-outline btn-sm" data-auth="login">Sign In</a><a href="/index.html#auth" class="btn btn-primary btn-sm" data-auth="register">Get Started</a>' +
       '<button class="icon-btn menu-toggle" id="mobile-menu-btn" aria-label="Open menu">' + icon('menu') + '</button></div></div>' +
@@ -124,7 +124,7 @@
     var host = qs('site-footer');
     if (!host) return;
     host.innerHTML = '<footer class="site-footer"><div class="container"><div class="footer-grid">' +
-      '<div class="footer-brand"><a href="/index.html" class="brand"><span class="brand-mark">' + icon('leaf') + '</span><span>Zero Hunger</span></a><p>Connecting surplus food with people who need it. A simple, secure platform for sharing food and reducing waste.</p></div>' +
+      '<div class="footer-brand"><a href="/index.html" class="brand"><span class="brand-mark"><img src="/assets/logo.jpeg" alt="Zero Hunger logo" width="38" height="38"></span><span>Zero Hunger</span></a><p>Connecting surplus food with people who need it. A simple, secure platform for sharing food and reducing waste.</p></div>' +
       '<div class="footer-col"><h4>Explore</h4><a href="/index.html#how">How it works</a><a href="/index.html#categories">Donation types</a><a href="/index.html#donations">Available food</a></div>' +
       '<div class="footer-col"><h4>Get involved</h4><a href="/index.html#auth" data-auth="register">Register as donor</a><a href="/index.html#auth" data-auth="register">Register as receiver</a><a href="/index.html#contact">Contact</a></div>' +
       '<div class="footer-col"><h4>Contact</h4><span>Email: <a href="mailto:techboystudios@gmail.com">techboystudios@gmail.com</a></span><span id="footer-social"></span><span>Save food. Share hope. Reduce waste.</span></div>' +
@@ -154,7 +154,7 @@
     if (!host) return;
     var u = (global.ZH && ZH.user()) || {};
     var items = APP_NAV[role] || [];
-    host.innerHTML = '<a href="/index.html" class="brand"><span class="brand-mark">' + icon('leaf') + '</span><span>Zero Hunger<span class="brand-sub">' + esc(role) + ' workspace</span></span></a>' +
+    host.innerHTML = '<a href="/index.html" class="brand"><span class="brand-mark"><img src="/assets/logo.jpeg" alt="Zero Hunger logo" width="38" height="38"></span><span>Zero Hunger<span class="brand-sub">' + esc(role) + ' workspace</span></span></a>' +
       '<div class="sidebar-label">Workspace</div><nav class="sidebar-nav">' + items.map(function (it) {
         var href = '#/' + role + '/' + it[0];
         return '<a href="' + href + '" class="' + (it[0] === active ? 'active' : '') + '">' + icon(it[2]) + '<span>' + it[1] + '</span></a>';
