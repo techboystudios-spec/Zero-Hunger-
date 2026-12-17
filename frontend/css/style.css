@@ -208,12 +208,13 @@ ul { margin: 0; padding: 0; list-style: none; }
   background: linear-gradient(135deg, rgba(70,181,180,.18), rgba(243,106,69,.10)); z-index: 0; filter: blur(2px);
 }
 .hero-carousel-badge {
-  position: absolute; left: 24px; bottom: 24px; z-index: 3;
-  display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px;
-  background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-radius: var(--r-pill);
-  box-shadow: var(--shadow-sm); font-size: .76rem; font-weight: 800; color: var(--ink);
+  display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px;
+  background: rgba(255,255,255,.96); border: 1px solid rgba(37,37,37,.06);
+  border-radius: var(--r-pill); box-shadow: var(--shadow-sm);
+  font-size: .76rem; font-weight: 800; color: var(--ink);
+  max-width: 100%; line-height: 1.2; white-space: nowrap;
 }
-.hero-carousel-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px rgba(40,199,141,.14); }
+.hero-carousel-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px rgba(40,199,141,.14); flex: none; }
 .hero-carousel-dots { display: flex; align-items: center; justify-content: center; gap: 10px; position: relative; z-index: 2; }
 .hero-dot {
   width: 10px; height: 10px; padding: 0; border: 0; border-radius: 999px;
@@ -565,9 +566,9 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: .86rem; mi
   .container, .nav-container { width: min(100% - 32px, 1180px); }
   .nav-actions .btn-outline { display: none; }
   .hero-visual { min-height: 300px; }
-  .hero-carousel { width: min(100%, 320px); gap: 14px; }
+  .hero-carousel { width: min(100%, 320px); gap: 12px; }
   .hero-orbit { border-width: 8px; }
-  .hero-carousel-badge { left: 14px; bottom: 14px; padding: 8px 12px; font-size: .7rem; }
+  .hero-carousel-badge { padding: 8px 12px; font-size: .7rem; }
   .shape-dot { width: 80px; height: 80px; }
   .shape-ring { width: 100px; height: 100px; border-width: 12px; }
   .float-card { display: none; }
