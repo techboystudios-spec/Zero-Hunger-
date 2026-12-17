@@ -143,6 +143,106 @@
     start();
   }
 
+  function initHeroTagline() {
+    var host = document.getElementById('hero-tagline');
+    var textEl = document.getElementById('hero-tagline-text');
+    if (!host || !textEl) return;
+    var phrases = [
+      'Turning Surplus Food Into Shared Hope.',
+      'Connecting Food With Those Who Need It.',
+      'Reducing Food Waste. Fighting Hunger.',
+      'Every Meal Deserves a Purpose.',
+      'Together, Building a Hunger-Free Tomorrow.'
+    ];
+    var highlight = { 'Food': 1, 'Hope.': 1, 'Hope': 1, 'Hunger.': 1, 'Hunger-Free': 1, 'Hunger': 1 };
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var timer = null;
+    var phraseIndex = 0;
+    var charIndex = 0;
+    var deleting = false;
+    var running = false;
+    var destroyed = false;
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function render(text) {
+      var parts = text.split(/(\s+)/);
+      var html = '';
+      parts.forEach(function (part) {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { html += part; return; }
+        var clean = part.replace(/[.,!?]/g, '');
+        if (highlight[part] || highlight[clean]) html += '<span class="tag-accent">' + escapeHtml(part) + '</span>';
+        else html += escapeHtml(part);
+      });
+      textEl.innerHTML = html;
+    }
+    function clearTimer() {
+      if (timer) { window.clearTimeout(timer); timer = null; }
+    }
+    function schedule(fn, delay) {
+      if (destroyed) return;
+      clearTimer();
+      timer = window.setTimeout(fn, delay);
+    }
+    function step() {
+      if (destroyed) return;
+      var phrase = phrases[phraseIndex];
+      if (!deleting) {
+        charIndex += 1;
+        render(phrase.slice(0, charIndex));
+        if (charIndex >= phrase.length) {
+          deleting = true;
+          schedule(step, 2000);
+          return;
+        }
+        schedule(step, 75);
+        return;
+      }
+      charIndex -= 1;
+      render(phrase.slice(0, Math.max(0, charIndex)));
+      if (charIndex <= 0) {
+        deleting = false;
+        phraseIndex = (phraseIndex + 1) % phrases.length;
+        schedule(step, 280);
+        return;
+      }
+      schedule(step, 40);
+    }
+    function start() {
+      if (destroyed || running || reduce) return;
+      running = true;
+      schedule(step, deleting ? 40 : 75);
+    }
+    function stop() {
+      running = false;
+      clearTimer();
+    }
+
+    if (reduce) {
+      host.classList.add('is-static');
+      render(phrases[0]);
+      return;
+    }
+
+    render('');
+    start();
+
+    document.addEventListener('visibilitychange', function () {
+      if (destroyed) return;
+      if (document.hidden) stop();
+      else start();
+    });
+    window.addEventListener('beforeunload', function cleanup() {
+      destroyed = true;
+      stop();
+      window.removeEventListener('beforeunload', cleanup);
+    }, { once: true });
+  }
+
   global.applySocialLinks = async function () {
     var host = document.getElementById('footer-social');
     if (!host) return;
@@ -165,6 +265,7 @@
     renderIcons();
     bindAuthButtons(document);
     initHeroCarousel();
+    initHeroTagline();
     loadStats();
     loadDonations();
   });
