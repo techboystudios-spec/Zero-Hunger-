@@ -96,8 +96,8 @@
   }
 
   var NAV_LINKS = [
-    ['#home', 'Home'], ['#how', 'How It Works'], ['#categories', 'Donation Types'],
-    ['#impact', 'Our Impact'], ['#donations', 'Available Food'], ['#blog', 'Blog'], ['#about', 'About Us']
+    ['/index.html#home', 'Home'], ['/index.html#how', 'How It Works'], ['/index.html#categories', 'Donation Types'],
+    ['/index.html#impact', 'Our Impact'], ['/index.html#donations', 'Available Food'], ['/index.html#blog', 'Blog'], ['/index.html#about', 'About Us']
   ];
   function renderPublicNav() {
     var host = qs('site-nav');
