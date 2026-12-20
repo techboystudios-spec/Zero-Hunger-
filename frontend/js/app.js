@@ -310,16 +310,22 @@
   }
 
   function statCard(label, value, iconName, tone) {
+    var numeric = Number(value);
+    var isNum = isFinite(numeric) && String(value).trim() !== '' && String(value).trim() !== '...';
     return '<div class="dash-stat"><div class="ds-top"><span class="ds-label">' + esc(label) + '</span>' +
       '<span class="ds-icon" style="' + (tone || '') + '">' + UI.icon(iconName || 'chart') + '</span></div>' +
-      '<div class="ds-value">' + esc(UI.fmtNumber(value)) + '</div></div>';
+      '<div class="ds-value" ' + (isNum ? 'data-count="' + esc(numeric) + '"' : '') + '>' + esc(isNum ? '0' : UI.fmtNumber(value)) + '</div></div>';
   }
   function statGrid(cards) { return '<div class="dash-stats">' + cards.join('') + '</div>'; }
 
-  function table(cols, rows, emptyMsg) {
+  function table(cols, rows, emptyMsg, emptyActionHtml) {
     if (!rows || !rows.length) {
-      return '<div class="empty-state">' + UI.icon('box') + '<strong>' + esc(emptyMsg || 'Nothing here yet') + '</strong>' +
-        '<span>Records will appear here as your activity grows.</span></div>';
+      return '<div class="empty-state empty-state-rich">' +
+        '<div class="empty-illus" aria-hidden="true">' + UI.icon('leaf') + '</div>' +
+        '<strong>' + esc(emptyMsg || 'Nothing here yet') + '</strong>' +
+        '<span>When there is something to show, it will appear here.</span>' +
+        (emptyActionHtml ? '<div class="empty-actions">' + emptyActionHtml + '</div>' : '') +
+        '</div>';
     }
     var head = cols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('');
     var body = rows.map(function (r) {
@@ -404,12 +410,14 @@
 
   function donationColumns(withOwner) {
     var cols = [
-      { label: 'Food', key: 'food_name', strong: true },
-      { label: 'Category', render: function (d) { return esc(catLabel(d.category)); } },
-      { label: 'Available', render: function (d) { return esc(qty(d)) + ' ' + esc(d.quantity_unit || d.unit || ''); } },
+      { label: 'Food', render: function (d) {
+          var img = d.image_url ? '<img class="thumb-mini" src="' + esc(d.image_url) + '" alt="">' : '<span class="thumb-mini thumb-mini-fallback">' + UI.icon('leaf') + '</span>';
+          return '<div class="food-cell">' + img + '<div><div class="cell-strong">' + esc(d.food_name) + '</div><div class="small muted">' + esc(catLabel(d.category)) + '</div></div></div>';
+        } },
+      { label: 'Available', render: function (d) { return '<span class="qty-pill">' + esc(qty(d)) + ' ' + esc(d.quantity_unit || d.unit || '') + '</span>'; } },
       { label: 'City', key: 'city' },
       { label: 'Status', render: function (d) { return UI.statusPill(d.status); } },
-      { label: 'Deadline', render: function (d) { return esc(UI.fmtDate(d.safe_collection_deadline)); } }
+      { label: 'Safe until', render: function (d) { return UI.fmtDateWithUrgency(d.safe_collection_deadline, d.status); } }
     ];
     if (withOwner) cols.splice(1, 0, { label: 'Owner', render: function (d) { return esc((d.donors && (d.donors.business_name || d.donors.full_name)) || d.donor_id || '-'); } });
     return cols;
@@ -429,25 +437,66 @@
   /* ---------------- DONOR ---------------- */
 
   async function donorOverview() {
-    view().innerHTML = '<div id="dash-stats">' + statGrid([
-      statCard('Loading', '...', 'chart'), statCard('Loading', '...', 'box'), statCard('Loading', '...', 'users'), statCard('Loading', '...', 'check')
-    ]) + '</div><div class="loading-block"><div class="spinner"></div><span>Loading donor dashboard...</span></div>';
+    view().innerHTML = '<div id="dash-stats">' + UI.skeleton('stats') + '</div>' + UI.skeleton('table');
     try {
       var d = await ZH.get('/api/donor/dashboard');
       lastDonations = all(d.recent_donations);
       lastRequests = all(d.requests);
-      qs('dash-stats').innerHTML = statGrid([
+      var impact = donorImpact(d, lastDonations);
+      view().innerHTML = statGrid([
         statCard('Total donations', d.total_donations, 'box'),
         statCard('Active', d.active_donations, 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)'),
         statCard('Pending requests', d.pending_requests, 'bell', 'color:var(--orange-dark);background:rgba(243,106,69,.12)'),
         statCard('Completed', d.completed_donations, 'check')
-      ]);
-      view().innerHTML = qs('dash-stats').outerHTML +
-        panel('Recent donations', table(donationColumns(), lastDonations.slice(0, 6), 'No donations posted yet.'),
+      ]) +
+        impactCard(impact) +
+        panel('Recent donations', table(donationColumns(), lastDonations.slice(0, 6), 'No donations posted yet.', action('Create your first donation', 'goto', 'create', 'btn-primary btn-sm')),
           { flush: true, actions: action('New donation', 'goto', 'create', 'btn-primary') }) +
         '<div id="insights"></div>';
+      animateStatValues(view());
       loadInsights('insights');
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
+  }
+
+  function donorImpact(d, donations) {
+    var list = all(donations);
+    var completed = Number(d && d.completed_donations || 0);
+    var active = Number(d && d.active_donations || 0);
+    var pending = Number(d && d.pending_requests || 0);
+    var totalQty = list.reduce(function (s, x) { return s + Number(x.quantity || 0); }, 0);
+    var unitCounts = {};
+    list.forEach(function (x) { var u = String(x.quantity_unit || x.unit || 'items').toLowerCase(); unitCounts[u] = (unitCounts[u] || 0) + Number(x.quantity || 0); });
+    var topUnit = Object.keys(unitCounts).sort(function(a,b){ return unitCounts[b]-unitCounts[a]; })[0] || 'items';
+    var next = list.filter(function(x){ return ['available','partially_reserved'].indexOf(x.status) >= 0 && x.safe_collection_deadline; })
+      .sort(function(a,b){ return new Date(a.safe_collection_deadline) - new Date(b.safe_collection_deadline); })[0];
+    return { completed: completed, active: active, pending: pending, totalQty: totalQty, topUnit: topUnit, next: next, total: Number(d && d.total_donations || list.length || 0) };
+  }
+
+  function impactCard(impact) {
+    var nextText = impact.next ? ('Next pickup: <strong>' + esc(impact.next.food_name || 'Donation') + '</strong> · ' + UI.deadlineBadge(impact.next.safe_collection_deadline, impact.next.status)) : 'No upcoming pickup deadlines. You\'re all caught up.';
+    var progress = impact.total > 0 ? Math.min(100, Math.round((impact.completed / impact.total) * 100)) : 0;
+    return '<section class="panel impact-panel">' +
+      '<div class="panel-body impact-body">' +
+        '<div class="impact-copy">' +
+          '<span class="eyebrow">Your impact</span>' +
+          '<h3>Turning surplus into real support</h3>' +
+          '<p class="muted">You\'ve listed <strong>' + esc(UI.fmtNumber(impact.totalQty)) + ' ' + esc(impact.topUnit) + '</strong> of food so far. Every safe handover helps a neighbour and keeps good food out of landfill.</p>' +
+          '<div class="impact-next">' + nextText + '</div>' +
+        '</div>' +
+        '<div class="impact-metrics">' +
+          '<div class="impact-metric"><span class="impact-metric-value">' + esc(UI.fmtNumber(impact.completed)) + '</span><span class="impact-metric-label">Completed handovers</span></div>' +
+          '<div class="impact-metric"><span class="impact-metric-value">' + esc(UI.fmtNumber(impact.active)) + '</span><span class="impact-metric-label">Active listings</span></div>' +
+          '<div class="impact-metric"><span class="impact-metric-value">' + esc(UI.fmtNumber(impact.pending)) + '</span><span class="impact-metric-label">Requests awaiting you</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="impact-progress"><div class="impact-progress-head"><span>Completion progress</span><span>' + progress + '%</span></div><div class="impact-progress-track"><div class="impact-progress-bar" style="width:' + progress + '%"></div></div></div>' +
+    '</section>';
+  }
+
+  function animateStatValues(scope) {
+    (scope || document).querySelectorAll('.ds-value[data-count]').forEach(function (el) {
+      UI.animateCount(el, Number(el.getAttribute('data-count') || '0'), 900);
+    });
   }
 
   async function loadInsights(hostId) {
@@ -458,38 +507,62 @@
     catch (e) { host.innerHTML = panel('Data structures', '<p class="muted">Insights are unavailable: ' + esc(e.message) + '</p>'); }
   }
 
-  function createDonationForm() {
+function createDonationForm() {
     uploadedImageUrl = '';
     view().innerHTML =
-      '<form id="create-donation-form">' + panel('Food details',
-        '<div class="form-grid">' +
-        field('Food name *', input('f-name', 'text', '', 'e.g. Cooked rice and curry')) +
-        field('Category *', select('f-category', CATEGORIES, 'Cooked meals')) +
-        field('Quantity *', input('f-qty', 'number', '1', 'e.g. 5', 'min="0.1" step="0.1"')) +
-        field('Unit', select('f-unit', [['kg', 'Kilograms'], ['litres', 'Litres'], ['pieces', 'Pieces'], ['boxes', 'Boxes'], ['servings', 'Servings']], 'kg')) +
-        field('Condition', select('f-condition', CONDITIONS, CONDITIONS[1])) +
-        field('Preparation date/time', input('f-prep', 'datetime-local', '', '', '')) +
-        field('Safe collection deadline *', input('f-deadline', 'datetime-local', isoLocal(24)), '', '') +
-        field('Preferred pickup time', input('f-pickup-time', 'datetime-local', isoLocal(20)), '', '') +
-        field('City *', input('f-city', 'text', currentUser.city || '', 'e.g. Islamabad')) +
-        field('Pickup address *', input('f-address', 'text', currentUser.address || '', 'Street, landmark, area'), true) +
-        field('Description', textarea('f-description', '', 'Describe the food, packaging and any important details'), true) +
-        field('Allergen information', input('f-allergens', 'text', '', 'e.g. Contains nuts')) +
-        field('Storage requirements', input('f-storage', 'text', '', 'e.g. Keep refrigerated')) +
-        field('Special pickup instructions', textarea('f-instructions', '', 'Where to meet, who to ask for, timing notes'), true) +
-        field('Food photo', '<input id="f-photo" class="form-control" type="file" accept="image/*">' +
-          '<div class="form-actions" style="margin-top:8px">' + action('Upload photo', 'upload-photo', '', 'btn-outline btn-sm') +
-          '<span class="small muted" id="photo-status">Optional. Max 5 MB.</span></div>', true) +
-        '<div class="field full checkbox-field"><input id="f-vegetarian" type="checkbox"><label for="f-vegetarian">Vegetarian</label></div>' +
-        '<div class="field full checkbox-field"><input id="f-safety" type="checkbox"><label for="f-safety">I confirm this food is safe to consume and was handled hygienically. *</label></div>' +
-        '</div><div class="form-actions"><button type="submit" class="btn btn-primary">Publish Donation</button>' +
-        '<button type="button" class="btn btn-outline" data-action="goto" data-id="donations">Cancel</button></div>',
-        { sub: 'Fields marked * are required' }) + '</form>';
+      '<form id="create-donation-form" class="donation-form">' +
+        panel('Create a donation',
+          '<div class="form-stepper">' +
+            '<div class="form-step-pill is-active" data-step-pill="1"><span class="num">1</span><span>Food details</span></div>' +
+            '<div class="form-step-pill" data-step-pill="2"><span class="num">2</span><span>Pickup &amp; safety</span></div>' +
+            '<div class="form-step-pill" data-step-pill="3"><span class="num">3</span><span>Review &amp; publish</span></div>' +
+          '</div>' +
+          '<div class="form-step is-active" data-step="1">' +
+            '<div class="form-grid">' +
+              field('Food name *', input('f-name', 'text', '', 'e.g. Cooked rice and curry')) +
+              field('Category *', select('f-category', CATEGORIES, 'Cooked meals')) +
+              field('Quantity *', input('f-qty', 'number', '1', 'e.g. 5', 'min="0.1" step="0.1"')) +
+              field('Unit', select('f-unit', [['kg', 'Kilograms'], ['litres', 'Litres'], ['pieces', 'Pieces'], ['boxes', 'Boxes'], ['servings', 'Servings']], 'kg')) +
+              field('Condition', select('f-condition', CONDITIONS, CONDITIONS[1])) +
+              field('Preparation date/time', input('f-prep', 'datetime-local', '', '', '')) +
+              field('Description', textarea('f-description', '', 'Describe the food, packaging and any important details'), true) +
+              field('Food photo', '<input id="f-photo" class="form-control" type="file" accept="image/*">' +
+                '<div class="form-actions" style="margin-top:8px">' + action('Upload photo', 'upload-photo', '', 'btn-outline btn-sm') +
+                '<span class="small muted" id="photo-status">Optional. Max 5 MB.</span></div><div class="photo-preview" id="photo-preview"><img id="photo-preview-img" alt="Selected food photo preview"></div>', true) +
+            '</div>' +
+          '</div>' +
+          '<div class="form-step" data-step="2">' +
+            '<div class="form-grid">' +
+              field('Safe collection deadline *', input('f-deadline', 'datetime-local', isoLocal(24)), '', '') +
+              field('Preferred pickup time', input('f-pickup-time', 'datetime-local', isoLocal(20)), '', '') +
+              field('City *', input('f-city', 'text', currentUser.city || '', 'e.g. Islamabad')) +
+              field('Pickup address *', input('f-address', 'text', currentUser.address || '', 'Street, landmark, area'), true) +
+              field('Allergen information', input('f-allergens', 'text', '', 'e.g. Contains nuts')) +
+              field('Storage requirements', input('f-storage', 'text', '', 'e.g. Keep refrigerated')) +
+              field('Special pickup instructions', textarea('f-instructions', '', 'Where to meet, who to ask for, timing notes'), true) +
+              '<div class="field full checkbox-field"><input id="f-vegetarian" type="checkbox"><label for="f-vegetarian">Vegetarian</label></div>' +
+              '<div class="field full checkbox-field"><input id="f-safety" type="checkbox"><label for="f-safety">I confirm this food is safe to consume and was handled hygienically. *</label></div>' +
+            '</div>' +
+            '<div class="trust-row" style="margin-top:14px"><span class="trust-badge">' + UI.icon('shield') + ' Safety confirmed before publishing</span><span class="trust-badge">' + UI.icon('clock') + ' Clear pickup deadline</span></div>' +
+          '</div>' +
+          '<div class="form-step" data-step="3">' +
+            '<p class="muted" style="margin-bottom:14px">Review your donation before publishing. You can go back to make changes.</p>' +
+            '<div class="review-grid" id="donation-review"></div>' +
+          '</div>' +
+          '<div class="form-nav">' +
+            '<button type="button" class="btn btn-outline" data-action="goto" data-id="donations">Cancel</button>' +
+            '<div class="form-nav-right">' +
+              '<button type="button" class="btn btn-outline" id="donation-prev" style="display:none">Back</button>' +
+              '<button type="button" class="btn btn-primary" id="donation-next">Continue</button>' +
+              '<button type="submit" class="btn btn-primary" id="donation-submit" style="display:none">Publish Donation</button>' +
+            '</div>' +
+          '</div>',
+        { sub: 'Share safe surplus food in a few simple steps.' }) +
+      '</form>';
     qs('create-donation-form').onsubmit = submitDonation;
+    initDonationFormStepper();
     bindActions(view());
-  }
-
-  async function submitDonation(e) {
+  }  async function submitDonation(e) {
     e.preventDefault();
     if (donationSubmitInFlight) return; // prevent duplicate submissions while request is processing
     showGlobal('', 'info'); qs('global-msg').classList.add('hidden');
@@ -552,7 +625,7 @@
   }
 
   async function donorDonations() {
-    view().innerHTML = '<div class="panel"><div class="loading-block"><div class="spinner"></div><span>Loading your donations...</span></div></div>';
+    view().innerHTML = UI.skeleton('table');
     try {
       var d = all(await ZH.get('/api/donations/my'));
       lastDonations = d;
@@ -562,7 +635,7 @@
         if (row.status !== 'completed') out.push(action('Delete', 'delete-donation', row.id, 'btn-outline'));
         return out.length ? actionsHtml(out) : '<span class="muted small">-</span>';
       } }]);
-      view().innerHTML = panel('All donations', table(cols, d, 'You have not posted any donations yet.'), {
+      view().innerHTML = panel('All donations', table(cols, d, 'You have not posted any donations yet.', action('Create your first donation', 'goto', 'create', 'btn-primary btn-sm')), {
         flush: true,
         sub: 'Newly published donations appear here immediately.',
         actions: action('New donation', 'goto', 'create', 'btn-primary')
@@ -572,14 +645,15 @@
   }
 
   async function donorStatus() {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Tracking donation status...</span></div>';
+    view().innerHTML = UI.skeleton('stats') + UI.skeleton('table');
     try {
       var d = all(await ZH.get('/api/donations/my'));
       var counts = {};
       d.forEach(function (x) { counts[x.status || 'unknown'] = (counts[x.status || 'unknown'] || 0) + 1; });
       view().innerHTML = statGrid(Object.keys(counts).map(function (k) {
-        return statCard(k.replace(/_/g, ' '), counts[k], k === 'available' ? 'leaf' : 'box');
-      })) + panel('Live status', table(donationColumns(), d, 'No donations to track.'), { flush: true });
+        return statCard(k.replace(/_/g, ' '), counts[k], UI.statusIconName(k));
+      })) + panel('Live status', table(donationColumns(), d, 'No donations to track.', action('Create a donation', 'goto', 'create', 'btn-primary btn-sm')), { flush: true });
+      animateStatValues(view());
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
 
@@ -600,7 +674,7 @@
   }
 
   async function donorHistory() {
-    view().innerHTML = '<div class="loading-block"><div class="spinner"></div><span>Loading donation history...</span></div>';
+    view().innerHTML = UI.skeleton('table');
     try {
       var d = all(await ZH.get('/api/donations/my'));
       lastDonations = d;
@@ -610,7 +684,7 @@
         if (row.status !== 'completed') out.push(action('Delete', 'delete-donation', row.id, 'btn-outline'));
         return out.length ? actionsHtml(out) : '<span class="muted small">-</span>';
       } }]);
-      view().innerHTML = panel('Donation history', table(cols, d, 'No donation history yet. Publish a donation to see it here.'), {
+      view().innerHTML = panel('Donation history', table(cols, d, 'No donation history yet. Publish a donation to see it here.', action('Publish a donation', 'goto', 'create', 'btn-primary btn-sm')), {
         flush: true,
         sub: 'Every donation you publish is listed here.',
         actions: action('New donation', 'goto', 'create', 'btn-primary')

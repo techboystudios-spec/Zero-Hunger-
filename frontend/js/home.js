@@ -21,27 +21,12 @@
       '<div class="stat-value">' + UI.esc(UI.fmtNumber(value)) + '</div><div class="stat-label">' + UI.esc(label) + '</div></div>';
   }
 
-  async function loadStats() {
-    var host = document.getElementById('public-stats');
-    var note = document.getElementById('stats-note');
-    try {
-      var d = await ZH.get('/api/public/stats');
-      host.innerHTML =
-        statCard(d.total_donations || 0, 'Donations listed', 'box') +
-        statCard(d.active_donations || 0, 'Available right now', 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)') +
-        statCard(d.completed_donations || 0, 'Handovers completed', 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)') +
-        statCard((Number(d.verified_donors) || 0) + (Number(d.verified_receivers) || 0), 'Verified community members', 'users', 'color:var(--teal-dark)');
-      note.textContent = d.demo
-        ? 'Demo mode: figures come from fictional in-memory sample data and reset when the server restarts.'
-        : 'Live figures from Supabase. Updated whenever the page loads.';
-    } catch (e) {
-      host.innerHTML = statCard(0, 'Donations listed', 'box') + statCard(0, 'Available right now', 'leaf') +
-        statCard(0, 'Handovers completed', 'check') + statCard(0, 'Verified community members', 'users');
-      note.textContent = 'Statistics are currently unavailable. Showing zero until the API is reachable.';
-    }
-  }
-
-  function donationCard(d) {
+function setHeroStat(id, value) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (UI.animateCount) UI.animateCount(el, Number(value || 0), 900);
+    else el.textContent = UI.fmtNumber(value || 0);
+  }  function donationCard(d) {
     var img = d.image_url
       ? '<img src="' + UI.esc(d.image_url) + '" alt="Photo of ' + UI.esc(d.food_name || 'donated food') + '" width="600" height="338" loading="lazy">'
       : '<div style="display:grid;place-items:center;height:100%">' + UI.icon('leaf') + '</div>';

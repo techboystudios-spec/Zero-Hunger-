@@ -49,19 +49,95 @@
   }
   function fmtDate(s) { if (!s) return '—'; try { return new Date(s).toLocaleString(); } catch (e) { return s; } }
   function fmtNumber(n) { var v = Number(n || 0); return v >= 1000 ? v.toLocaleString() : String(v); }
+  function statusLabel(s) {
+    var v = String(s || 'unknown').replace(/_/g, ' ').trim();
+    return v ? v.charAt(0).toUpperCase() + v.slice(1) : 'Unknown';
+  }
+  function statusIconName(s) {
+    var v = (s || '').toLowerCase();
+    if (v === 'available' || v === 'partially_reserved') return 'leaf';
+    if (v === 'approved' || v === 'ready_for_collection') return 'check';
+    if (v === 'collected' || v === 'completed') return 'box';
+    if (v === 'pending') return 'clock';
+    if (v === 'rejected' || v === 'cancelled' || v === 'suspended') return 'close';
+    if (v === 'expired') return 'bell';
+    return 'spark';
+  }
   function statusPill(s) {
     var v = (s || 'unknown').replace(/\s+/g, '_');
     var known = ['available','approved','collected','completed','pending','partially_reserved','ready_for_collection','rejected','expired','cancelled','suspended'];
     var cls = known.indexOf(v) >= 0 ? 'status-' + v : 'status-info';
-    return '<span class="status-pill ' + cls + '">' + esc(s || 'unknown') + '</span>';
+    return '<span class="status-pill ' + cls + '"><span class="status-dot" aria-hidden="true"></span><span class="status-pill-icon">' + icon(statusIconName(v)) + '</span><span>' + esc(statusLabel(v)) + '</span></span>';
+  }
+
+  function deadlineMeta(deadline, status) {
+    var st = (status || '').toLowerCase();
+    if (['completed', 'collected', 'cancelled', 'rejected', 'expired', 'withdrawn'].indexOf(st) >= 0) {
+      return { label: st === 'expired' ? 'Expired' : 'Closed', cls: 'is-muted', icon: 'clock' };
+    }
+    if (!deadline) return { label: 'No deadline', cls: 'is-muted', icon: 'clock' };
+    var t = new Date(deadline).getTime();
+    if (isNaN(t)) return { label: 'Date unavailable', cls: 'is-muted', icon: 'clock' };
+    var diffMs = t - Date.now();
+    var absMin = Math.round(Math.abs(diffMs) / 60000);
+    var hrs = Math.floor(absMin / 60);
+    var mins = absMin % 60;
+    var rel = hrs >= 24 ? (Math.ceil(hrs / 24) + 'd') : (hrs > 0 ? (hrs + 'h ' + mins + 'm') : (Math.max(1, mins) + 'm'));
+    if (diffMs <= 0) return { label: 'Expired', cls: 'is-danger', icon: 'bell', rel: rel + ' ago' };
+    if (diffMs <= 2 * 3600000) return { label: 'Pickup soon', cls: 'is-danger', icon: 'clock', rel: 'in ' + rel };
+    if (diffMs <= 24 * 3600000) return { label: 'Pickup today', cls: 'is-warn', icon: 'clock', rel: 'in ' + rel };
+    return { label: 'Plenty of time', cls: 'is-safe', icon: 'check', rel: 'in ' + rel };
+  }
+  function deadlineBadge(deadline, status) {
+    var m = deadlineMeta(deadline, status);
+    return '<span class="urgency-badge ' + m.cls + '">' + icon(m.icon) + '<span>' + esc(m.label) + (m.rel ? ' · ' + esc(m.rel) : '') + '</span></span>';
+  }
+  function fmtDateWithUrgency(deadline, status) {
+    return '<div class="date-urgency"><span>' + esc(fmtDate(deadline)) + '</span>' + deadlineBadge(deadline, status) + '</div>';
   }
   function badge(msg, type) { return '<div class="alert alert-' + (type || 'info') + '">' + esc(msg) + '</div>'; }
   function showMessage(el, msg, type) { if (!el) return; el.innerHTML = badge(msg, type); el.classList.remove('hidden'); }
   function hideMessage(el) { if (el) { el.classList.add('hidden'); el.innerHTML = ''; } }
-  function loading(el, text) { if (el) el.innerHTML = '<div class="loading-block"><div class="spinner"></div><span>' + esc(text || 'Loading…') + '</span></div>'; }
-  function empty(el, msg, title) {
+  function skeleton(kind) {
+    if (kind === 'stats') {
+      return '<div class="skeleton-grid">' + [1,2,3,4].map(function(){ return '<div class="skeleton-card"><div class="skeleton skeleton-icon"></div><div class="skeleton skeleton-line lg"></div><div class="skeleton skeleton-line sm"></div></div>'; }).join('') + '</div>';
+    }
+    if (kind === 'cards') {
+      return '<div class="item-grid">' + [1,2,3].map(function(){ return '<div class="skeleton-card"><div class="skeleton skeleton-media"></div><div style="padding:16px"><div class="skeleton skeleton-line lg"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line sm"></div></div></div>'; }).join('') + '</div>';
+    }
+    return '<div class="panel"><div class="panel-body"><div class="skeleton-table">' + [1,2,3,4,5].map(function(){ return '<div class="skeleton-row"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line sm"></div></div>'; }).join('') + '</div></div></div>';
+  }
+  function loading(el, text, kind) {
     if (!el) return;
-    el.innerHTML = '<div class="empty-state">' + icon('box') + '<strong>' + esc(title || 'Nothing here yet') + '</strong><span>' + esc(msg || 'New records will appear here.') + '</span></div>';
+    if (kind) { el.innerHTML = skeleton(kind); return; }
+    el.innerHTML = '<div class="loading-block"><div class="spinner"></div><span>' + esc(text || 'Loading...') + '</span></div>';
+  }
+  function empty(el, msg, title, actionHtml) {
+    if (!el) return;
+    el.innerHTML = '<div class="empty-state empty-state-rich">' +
+      '<div class="empty-illus" aria-hidden="true">' + icon('leaf') + '</div>' +
+      '<strong>' + esc(title || 'Nothing here yet') + '</strong>' +
+      '<span>' + esc(msg || 'New records will appear here.') + '</span>' +
+      (actionHtml ? '<div class="empty-actions">' + actionHtml + '</div>' : '') +
+      '</div>';
+  }
+  function animateCount(el, to, duration) {
+    if (!el) return;
+    var end = Number(to || 0);
+    if (!isFinite(end)) end = 0;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || duration === 0) { el.textContent = fmtNumber(end); return; }
+    var start = 0, startTs = null, dur = duration || 900;
+    function step(ts) {
+      if (!startTs) startTs = ts;
+      var p = Math.min(1, (ts - startTs) / dur);
+      var ease = 1 - Math.pow(1 - p, 3);
+      var valNow = Math.round(start + (end - start) * ease);
+      el.textContent = fmtNumber(valNow);
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = fmtNumber(end);
+    }
+    requestAnimationFrame(step);
   }
   function val(id) { var e = document.getElementById(id); return e ? String(e.value).trim() : ''; }
   function checked(id) { var e = document.getElementById(id); return !!(e && e.checked); }
@@ -180,7 +256,9 @@
     showMessage: showMessage, hideMessage: hideMessage, loading: loading, empty: empty, val: val, checked: checked, qs: qs,
     toast: toast, openModal: openModal, closeModal: closeModal, confirmDialog: confirmDialog,
     renderPublicNav: renderPublicNav, renderFooter: renderFooter, renderAppSidebar: renderAppSidebar,
-    initShell: initShell, roleHome: roleHome
+    initShell: initShell, roleHome: roleHome,
+    statusLabel: statusLabel, statusIconName: statusIconName, deadlineMeta: deadlineMeta, deadlineBadge: deadlineBadge, fmtDateWithUrgency: fmtDateWithUrgency,
+    skeleton: skeleton, animateCount: animateCount
   };
   document.addEventListener('DOMContentLoaded', initShell);
 })(window);
