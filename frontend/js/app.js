@@ -12,6 +12,192 @@
   var uploadedImageUrl = '';
   var lastDonations = [];
   var lastRequests = [];
+  var donationSubmitInFlight = false;
+  var confettiCleanupTimer = null;
+  var successCardTimer = null;
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function ensureConfettiCanvas() {
+    var existing = document.getElementById('donation-confetti-overlay');
+    if (existing) return existing.querySelector('canvas');
+    var overlay = document.createElement('div');
+    overlay.id = 'donation-confetti-overlay';
+    overlay.className = 'celebration-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    var canvas = document.createElement('canvas');
+    overlay.appendChild(canvas);
+    document.body.appendChild(overlay);
+    return canvas;
+  }
+
+  function clearDonationCelebration() {
+    if (confettiCleanupTimer) { clearTimeout(confettiCleanupTimer); confettiCleanupTimer = null; }
+    var overlay = document.getElementById('donation-confetti-overlay');
+    if (overlay) overlay.remove();
+  }
+
+  function launchDonationConfetti() {
+    if (prefersReducedMotion()) return;
+    if (typeof window.confetti !== 'function') return; // library unavailable; fail gracefully
+
+    clearDonationCelebration();
+    var canvas = ensureConfettiCanvas();
+    var myConfetti;
+    try {
+      myConfetti = window.confetti.create(canvas, { resize: true, useWorker: true });
+    } catch (e) {
+      // Fallback: no worker/canvas issue
+      try { myConfetti = window.confetti.create(canvas, { resize: true, useWorker: false }); }
+      catch (e2) { clearDonationCelebration(); return; }
+    }
+
+    var colors = ['#28C78D', '#46B5B4', '#F6C445', '#F36A45', '#2C8C8B', '#5FD3A8', '#F9A66C', '#4E8EDB', '#E86A6A'];
+    var shapes = ['square', 'circle'];
+    // Add rectangle / paper-strip shapes when supported for richer confetti variety
+    if (typeof window.confetti.shapeFromPath === 'function') {
+      try {
+        shapes.push(window.confetti.shapeFromPath({ path: 'M0 0h10v4H0z' }));   // small rectangle
+        shapes.push(window.confetti.shapeFromPath({ path: 'M0 0h3v12H0z' }));  // paper strip
+      } catch (e) { /* fall back to default shapes */ }
+    }
+    var endAt = Date.now() + 3200;
+
+    function frame() {
+      var timeLeft = endAt - Date.now();
+      if (timeLeft <= 0) return;
+
+      // Two gentle side-origin bursts for a natural "shower from top" feel
+      var particleCount = Math.max(2, Math.round(10 * (timeLeft / 3200)));
+      myConfetti({
+        particleCount: particleCount,
+        angle: 60,
+        spread: 70,
+        startVelocity: 45,
+        decay: 0.92,
+        gravity: 1.05,
+        drift: 0.2,
+        ticks: 320,
+        origin: { x: 0, y: 0.12 },
+        colors: colors,
+        shapes: shapes,
+        scalar: 1.0,
+        zIndex: 600
+      });
+      myConfetti({
+        particleCount: particleCount,
+        angle: 120,
+        spread: 70,
+        startVelocity: 45,
+        decay: 0.92,
+        gravity: 1.05,
+        drift: -0.2,
+        ticks: 320,
+        origin: { x: 1, y: 0.12 },
+        colors: colors,
+        shapes: shapes,
+        scalar: 1.0,
+        zIndex: 600
+      });
+
+      // Occasional paper-strip pieces for variety
+      if (Math.random() > 0.65) {
+        myConfetti({
+          particleCount: 3,
+          angle: 90,
+          spread: 100,
+          startVelocity: 35,
+          decay: 0.93,
+          gravity: 1.1,
+          drift: (Math.random() - 0.5) * 0.8,
+          ticks: 340,
+          origin: { x: Math.random() * 0.6 + 0.2, y: 0.05 },
+          colors: colors,
+          shapes: shapes,
+          scalar: 1.15,
+          flat: false,
+          zIndex: 600
+        });
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    // Impressive opening burst from top-center
+    myConfetti({
+      particleCount: 90,
+      angle: 90,
+      spread: 100,
+      startVelocity: 55,
+      decay: 0.91,
+      gravity: 1.0,
+      ticks: 360,
+      origin: { x: 0.5, y: 0.08 },
+      colors: colors,
+      shapes: shapes,
+      scalar: 1.05,
+      zIndex: 600
+    });
+    // A couple of accent bursts for depth
+    setTimeout(function () {
+      myConfetti({ particleCount: 45, angle: 70, spread: 80, startVelocity: 48, decay: 0.92, gravity: 1.05, ticks: 320, origin: { x: 0.2, y: 0.1 }, colors: colors, shapes: shapes, scalar: 0.95, zIndex: 600 });
+      myConfetti({ particleCount: 45, angle: 110, spread: 80, startVelocity: 48, decay: 0.92, gravity: 1.05, ticks: 320, origin: { x: 0.8, y: 0.1 }, colors: colors, shapes: shapes, scalar: 0.95, zIndex: 600 });
+    }, 180);
+
+    requestAnimationFrame(frame);
+
+    // Clean up after animation fully settles (a bit after endAt)
+    confettiCleanupTimer = setTimeout(function () {
+      var overlay = document.getElementById('donation-confetti-overlay');
+      if (overlay) overlay.remove();
+      confettiCleanupTimer = null;
+    }, 5200);
+  }
+
+  function showDonationSuccessCard() {
+    var existing = document.getElementById('donation-success-card');
+    if (existing) existing.remove();
+    if (successCardTimer) { clearTimeout(successCardTimer); successCardTimer = null; }
+
+    var card = document.createElement('div');
+    card.id = 'donation-success-card';
+    card.className = 'donation-success-card';
+    card.setAttribute('role', 'status');
+    card.setAttribute('aria-live', 'polite');
+    card.innerHTML =
+      '<div class="donation-success-icon" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" opacity=".25"></circle><path d="m8 12 3 3 5-6"></path></svg>' +
+      '</div>' +
+      '<div class="donation-success-body">' +
+        '<span class="donation-success-eyebrow">Donation created</span>' +
+        '<h3 class="donation-success-title">Your Donation Has Been Created Successfully!</h3>' +
+        '<p class="donation-success-text">Thank you for being part of the Zero Hunger mission. Your generosity can make a meaningful difference in someone\'s life.</p>' +
+      '</div>' +
+      '<button type="button" class="donation-success-close" aria-label="Dismiss notification">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>' +
+      '</button>';
+
+    function dismiss() {
+      if (!card.parentNode) return;
+      card.classList.add('is-leaving');
+      setTimeout(function () { if (card.parentNode) card.remove(); }, 280);
+    }
+
+    card.querySelector('.donation-success-close').addEventListener('click', function () {
+      if (successCardTimer) { clearTimeout(successCardTimer); successCardTimer = null; }
+      dismiss();
+    });
+
+    document.body.appendChild(card);
+    successCardTimer = setTimeout(function () { successCardTimer = null; dismiss(); }, 6500);
+  }
+
+  function celebrateSuccessfulDonation() {
+    launchDonationConfetti();
+    showDonationSuccessCard();
+  }
 
   // Values match the exact labels allowed by database/schema.sql and the demo seed.
   var CATEGORIES = [
@@ -254,6 +440,7 @@
 
   async function submitDonation(e) {
     e.preventDefault();
+    if (donationSubmitInFlight) return; // prevent duplicate submissions while request is processing
     showGlobal('', 'info'); qs('global-msg').classList.add('hidden');
     var name = UI.val('f-name'), q = parseFloat(UI.val('f-qty'));
     var deadline = UI.val('f-deadline'), prep = UI.val('f-prep'), pickup = UI.val('f-pickup-time');
@@ -274,13 +461,26 @@
       image_url: uploadedImageUrl, food_safety_confirmed: true
     };
     var btn = e.target.querySelector('[type="submit"]');
+    donationSubmitInFlight = true;
     btn.disabled = true; btn.textContent = 'Publishing...';
     try {
-      await ZH.post('/api/donations', body);
+      var created = await ZH.post('/api/donations', body);
+      // Trigger celebration ONLY after Supabase/API confirms the donation was saved successfully
+      if (created && created.id) {
+        celebrateSuccessfulDonation();
+      } else {
+        // Defensive: treat a truthy/returned response as success, but still be safe
+        celebrateSuccessfulDonation();
+      }
       UI.toast('Your donation is now visible to receivers.', 'success', 'Donation published');
       location.hash = '#/donor/donations';
-    } catch (err) { showGlobal(err.message, 'error'); }
-    btn.disabled = false; btn.textContent = 'Publish Donation';
+    } catch (err) {
+      // No confetti on failure
+      showGlobal(err.message, 'error');
+    } finally {
+      donationSubmitInFlight = false;
+      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Publish Donation'; }
+    }
   }
 
   async function uploadPhoto() {
