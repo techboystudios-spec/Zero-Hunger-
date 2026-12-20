@@ -90,7 +90,7 @@
   }
   function deadlineBadge(deadline, status) {
     var m = deadlineMeta(deadline, status);
-    return '<span class="urgency-badge ' + m.cls + '">' + icon(m.icon) + '<span>' + esc(m.label) + (m.rel ? ' · ' + esc(m.rel) : '') + '</span></span>';
+    return '<span class="urgency-badge ' + m.cls + '">' + icon(m.icon) + '<span>' + esc(m.label) + (m.rel ? ' &middot; ' + esc(m.rel) : '') + '</span></span>';
   }
   function fmtDateWithUrgency(deadline, status) {
     return '<div class="date-urgency"><span>' + esc(fmtDate(deadline)) + '</span>' + deadlineBadge(deadline, status) + '</div>';
