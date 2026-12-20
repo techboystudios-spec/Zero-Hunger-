@@ -217,7 +217,7 @@
     if (d.food_name) {
       var qtyText = (d.quantity ? (d.quantity + ' ' + (d.quantity_unit || '')) : '').trim();
       summary = '<div class="donation-success-summary">' +
-        '<span class="trust-badge">' + UI.icon('leaf') + ' ' + esc(d.food_name) + (qtyText ? ' · ' + esc(qtyText) : '') + '</span>' +
+        '<span class="trust-badge">' + UI.icon('leaf') + ' ' + esc(d.food_name) + (qtyText ? ' ┬╖ ' + esc(qtyText) : '') + '</span>' +
         (d.city ? '<span class="trust-badge">' + UI.icon('pin') + ' ' + esc(d.city) + '</span>' : '') +
       '</div>';
     }
@@ -488,7 +488,7 @@
   }
 
   function impactCard(impact) {
-    var nextText = impact.next ? ('Next pickup: <strong>' + esc(impact.next.food_name || 'Donation') + '</strong> · ' + UI.deadlineBadge(impact.next.safe_collection_deadline, impact.next.status)) : 'No upcoming pickup deadlines. You\'re all caught up.';
+    var nextText = impact.next ? ('Next pickup: <strong>' + esc(impact.next.food_name || 'Donation') + '</strong> ┬╖ ' + UI.deadlineBadge(impact.next.safe_collection_deadline, impact.next.status)) : 'No upcoming pickup deadlines. You\'re all caught up.';
     var progress = impact.total > 0 ? Math.min(100, Math.round((impact.completed / impact.total) * 100)) : 0;
     var breakdown = [
       { label: 'Available', value: impact.active, color: 'linear-gradient(90deg,#46B5B4,#28C78D)' },
@@ -819,7 +819,7 @@ function createDonationForm() {
       var counts = {};
       d.forEach(function (x) { counts[x.status || 'unknown'] = (counts[x.status || 'unknown'] || 0) + 1; });
       var latest = d[0];
-      var timelinePanel = latest ? panel('Latest donation progress', '<div style="margin-bottom:10px"><strong>' + esc(latest.food_name || 'Donation') + '</strong> <span class="muted small">· ' + esc(UI.statusLabel(latest.status)) + '</span></div>' + donationTimeline(latest.status), { sub: 'A quick view of where your most recent donation stands.' }) : '';
+      var timelinePanel = latest ? panel('Latest donation progress', '<div style="margin-bottom:10px"><strong>' + esc(latest.food_name || 'Donation') + '</strong> <span class="muted small">┬╖ ' + esc(UI.statusLabel(latest.status)) + '</span></div>' + donationTimeline(latest.status), { sub: 'A quick view of where your most recent donation stands.' }) : '';
       view().innerHTML = statGrid(Object.keys(counts).map(function (k) {
         return statCard(k.replace(/_/g, ' '), counts[k], UI.statusIconName(k));
       })) + timelinePanel + panel('Live status', table(donationColumns(), d, 'No donations to track.', action('Create a donation', 'goto', 'create', 'btn-primary btn-sm')), { flush: true }) + donorFab();
@@ -933,40 +933,70 @@ function createDonationForm() {
   }
 
   async function receiverOverview() {
-    view().innerHTML = statGrid([statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...')]) +
-      '<div class="loading-block"><div class="spinner"></div><span>Loading receiver dashboard...</span></div>';
+    view().innerHTML = (UI.skeleton ? (UI.skeleton('stats') + UI.skeleton('cards')) : (statGrid([statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...'), statCard('Loading', '...')]) +
+      '<div class="loading-block"><div class="spinner"></div><span>Loading receiver dashboard...</span></div>'));
     try {
-      var d = await ZH.get('/api/receiver/dashboard');
-      lastRequests = all(d.requests);
-      var receiverProfile = d.receiver_details || currentUser || {};
-      var availableList = all(d.available_donations_list || d.available || []);
-      if (!availableList.length) {
-        try { availableList = all(await ZH.get('/api/donations')); } catch (e2) { availableList = []; }
+      // Always pull live donations + requests so counts refresh every time the overview loads.
+      var results = await Promise.allSettled([
+        ZH.get('/api/receiver/dashboard'),
+        ZH.get('/api/donations'),
+        ZH.get('/api/requests/my')
+      ]);
+      var d = results[0].status === 'fulfilled' ? (results[0].value || {}) : {};
+      if (results[0].status !== 'fulfilled' && results[1].status !== 'fulfilled' && results[2].status !== 'fulfilled') {
+        throw (results[0].reason || results[1].reason || results[2].reason || new Error('Unable to load dashboard'));
       }
+
+      var availableList = results[1].status === 'fulfilled'
+        ? all(results[1].value)
+        : all(d.available_donations_list || d.available || []);
       lastDonations = availableList;
-      var availableCount = (d.available_donations != null && !Array.isArray(d.available_donations)) ? d.available_donations : availableList.length;
+
+      var reqs = results[2].status === 'fulfilled'
+        ? all(results[2].value)
+        : all(d.requests || []);
+      lastRequests = reqs;
+
+      var availableCount = availableList.length;
+      var submittedCount = reqs.length;
+      var approvedCount = reqs.filter(function (r) { return ['approved', 'ready_for_collection', 'ready'].indexOf(String(r.status || '').toLowerCase()) >= 0; }).length;
+      var collectedCount = reqs.filter(function (r) { return ['collected', 'completed'].indexOf(String(r.status || '').toLowerCase()) >= 0; }).length;
+
+      // Fall back to dashboard counts only when the live source for that metric was unavailable.
+      if (results[1].status !== 'fulfilled' && d.available_donations != null && !Array.isArray(d.available_donations)) {
+        availableCount = Number(d.available_donations) || 0;
+      }
+      if (results[2].status !== 'fulfilled') {
+        submittedCount = d.submitted_requests != null ? d.submitted_requests : (d.total_requests != null ? d.total_requests : submittedCount);
+        approvedCount = d.approved_requests != null ? d.approved_requests : approvedCount;
+        collectedCount = d.completed_collections != null ? d.completed_collections : (d.collected_requests != null ? d.collected_requests : collectedCount);
+      }
+
+      var receiverProfile = d.receiver_details || currentUser || {};
       view().innerHTML = statGrid([
         statCard('Available food', availableCount, 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)'),
-        statCard('Submitted requests', d.submitted_requests != null ? d.submitted_requests : d.total_requests, 'bell'),
-        statCard('Approved', d.approved_requests, 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)'),
-        statCard('Collections', d.completed_collections != null ? d.completed_collections : d.collected_requests, 'box')
+        statCard('Submitted requests', submittedCount, 'bell'),
+        statCard('Approved', approvedCount, 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)'),
+        statCard('Collections', collectedCount, 'box')
       ]) + receiverDetailsPanel(receiverProfile) +
         panel('Available food from donors', (availableList.length
           ? '<div class="item-grid">' + availableList.slice(0, 6).map(function (food) {
-              var img = food.image_url ? '<img src="' + esc(food.image_url) + '" alt="Photo of ' + esc(food.food_name || 'donated food') + '" width="600" height="300" loading="lazy">' : '<div style="height:150px;display:grid;place-items:center;color:var(--teal)">' + UI.icon('leaf') + '</div>';
+              var img = food.image_url ? '<img src="' + esc(food.image_url) + '" alt="Photo of ' + esc(food.food_name || 'donated food') + '" width="600" height="300" loading="lazy">' : '<div style="height:150px;display:grid;place-items:center;color:var(--teal);background:linear-gradient(135deg,rgba(70,181,180,.08),rgba(40,199,141,.08))">' + UI.icon('leaf') + '</div>';
               return '<article class="item-card">' + img + '<div class="item-body">' +
-                '<h4>' + esc(food.food_name) + '</h4>' +
-                '<p>' + esc(catLabel(food.category)) + ' ? ' + esc(food.city || '?') + '</p>' +
+                '<div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap"><h4 style="margin:0">' + esc(food.food_name) + '</h4>' + (food.is_vegetarian ? '<span class="badge badge-success">Veg</span>' : '') + '</div>' +
+                '<p class="muted small">' + esc(catLabel(food.category)) + ' · ' + esc(food.city || '-') + '</p>' +
                 '<p><strong>' + esc(qty(food)) + ' ' + esc(food.quantity_unit || food.unit || '') + '</strong> available</p>' +
-                '<p class="small">' + UI.icon('clock') + ' ' + esc(UI.fmtDate(food.safe_collection_deadline)) + '</p>' +
+                '<div style="margin:8px 0">' + UI.deadlineBadge(food.safe_collection_deadline, food.status) + '</div>' +
+                '<p class="small muted">' + UI.icon('clock') + ' Safe until ' + esc(UI.fmtDate(food.safe_collection_deadline)) + '</p>' +
                 '<div class="item-actions">' + action('Request food', 'request-donation', food.id, 'btn-primary btn-sm') + '</div>' +
                 '</div></article>';
             }).join('') + '</div>'
-          : '<div class="empty-state">' + UI.icon('box') + '<strong>No food available right now</strong><span>When donors publish food, it will appear here.</span></div>'),
+          : '<div class="empty-state empty-state-rich"><div class="empty-illus" aria-hidden="true">' + UI.icon('leaf') + '</div><strong>No food available right now</strong><span>When donors publish food, it will appear here. Refresh this page any time to see new listings.</span></div>'),
         { sub: 'Live listings published by donors', actions: action('Browse all food', 'goto', 'browse', 'btn-primary') }) +
         panel('Recent requests', table(requestColumns(false), lastRequests.slice(0, 6), 'No requests yet. Browse food to get started.'), { flush: true, actions: action('View all requests', 'goto', 'requests', 'btn-outline') }) +
         '<div id="insights"></div>';
       bindActions(view());
+      animateStatValues(view());
       loadInsights('insights');
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
