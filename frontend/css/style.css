@@ -406,12 +406,27 @@ ul { margin: 0; padding: 0; list-style: none; }
   animation: pop .22s ease-out;
 }
 @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
-.auth-aside { position: relative; background: linear-gradient(160deg, var(--teal), var(--green)); color: #fff; padding: 42px; overflow: hidden; }
-.auth-aside img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .28; }
-.auth-aside .aside-content { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
-.auth-aside h3 { font-size: 2rem; }
-.auth-aside p { margin-top: 14px; color: rgba(255,255,255,.88); }
-.auth-aside .quote { font-style: italic; font-size: .95rem; }
+.auth-aside { position: relative; background: linear-gradient(160deg, #2aa7a0, #22b87f); color: #fff; padding: 42px; overflow: hidden; min-height: 560px; }
+.auth-aside-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .3; filter: saturate(.88) contrast(1.02); transform: scale(1.03); animation: authPhotoDrift 18s ease-in-out infinite alternate; }
+.auth-aside-overlay { position:absolute; inset:0; background:
+  radial-gradient(ellipse 70% 60% at 18% 18%, rgba(255,255,255,.22), transparent 60%),
+  linear-gradient(180deg, rgba(16,90,84,.16) 0%, rgba(10,72,66,.34) 45%, rgba(8,58,54,.58) 100%);
+  pointer-events:none; }
+.auth-aside::before, .auth-aside::after { content:''; position:absolute; border-radius:50%; background: rgba(255,255,255,.10); pointer-events:none; z-index:1; }
+.auth-aside::before { width:260px; height:260px; top:-70px; right:-60px; animation: authFloat 10s ease-in-out infinite; }
+.auth-aside::after { width:180px; height:180px; bottom:140px; left:-50px; background: rgba(255,255,255,.07); animation: authFloat 12s ease-in-out infinite reverse; }
+.auth-aside .aside-content { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; }
+.auth-aside h3 { font-size: 2.2rem; line-height:1.15; max-width: 11ch; text-wrap: balance; }
+.auth-aside p { margin-top: 14px; color: rgba(255,255,255,.9); max-width: 34ch; }
+.auth-aside-points { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; max-width: 340px; }
+.auth-aside-pill { display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius:999px; background: rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22); color:#fff; font-size:.76rem; font-weight:700; backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0,0,0,.05); }
+.auth-aside-pill svg { width:14px; height:14px; flex:none; }
+.auth-quote-card { position:relative; padding:22px 22px 18px 24px; background: rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); border-radius: 20px; backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0,0,0,.08); max-width: 360px; }
+.auth-quote-card::before { content:'“'; position:absolute; top:6px; left:14px; font-size:3.2rem; line-height:1; color: rgba(255,255,255,.28); font-family: Georgia, 'Times New Roman', serif; }
+.auth-aside .quote { font-size: 1.02rem; line-height: 1.75; color: #fff; font-style: normal; font-weight: 500; margin:0; }
+.quote-by { display:block; margin-top:12px; font-size:.78rem; font-weight:700; letter-spacing:.02em; color: rgba(255,255,255,.82); }
+@keyframes authPhotoDrift { 0% { transform: scale(1.03) translate3d(0,0,0); } 100% { transform: scale(1.09) translate3d(-1.5%, -1%, 0); } }
+@keyframes authFloat { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-14px,0); } }
 .auth-form-side { padding: clamp(28px, 4vw, 48px); }
 .auth-form-side .close-auth { float: right; }
 .auth-form-side h2 { font-size: 1.8rem; }
@@ -931,4 +946,7 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: .86rem; mi
 .donation-body .trust-badge { background:#F3FAF7; }
 @media (prefers-reduced-motion: reduce) {
   .impact-progress-bar, .impact-bar-fill, .dash-stat, .stat-card, .item-card, .donation-card, .btn, .chip { transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-aside-photo, .auth-aside::before, .auth-aside::after { animation: none !important; transform: none !important; }
 }

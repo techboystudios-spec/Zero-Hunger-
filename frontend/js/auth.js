@@ -20,10 +20,20 @@
     return '<div class="auth-overlay" id="auth-overlay" aria-hidden="true">' +
       '<div class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">' +
         '<aside class="auth-aside">' +
+          '<img class="auth-aside-photo" src="/assets/carousel/image-3.jpeg" alt="Community members sharing food with care" loading="lazy">' +
+          '<div class="auth-aside-overlay" aria-hidden="true"></div>' +
           '<div class="aside-content"><div><span class="eyebrow" style="color:#fff">Zero Hunger</span>' +
           '<h3>Good food should feed people, not landfills.</h3>' +
-          '<p>Join a simple, secure network of donors and receivers working together in your city.</p></div>' +
-          '<p class="quote">“Every meal shared is one less meal wasted.”</p></div></aside>' +
+          '<p>Join a simple, secure network of donors and receivers working together in your city.</p>' +
+          '<div class="auth-aside-points">' +
+            '<span class="auth-aside-pill">' + I('leaf') + ' Share surplus food</span>' +
+            '<span class="auth-aside-pill">' + I('shield') + ' Safe & trusted handovers</span>' +
+            '<span class="auth-aside-pill">' + I('users') + ' Real local impact</span>' +
+          '</div></div>' +
+          '<div class="auth-quote-card">' +
+            '<p class="quote">“If you can\'t feed a hundred people, then feed just one.”</p>' +
+            '<span class="quote-by">— Mother Teresa</span>' +
+          '</div></div></aside>' +
         '<div class="auth-form-side"><button class="icon-btn close-auth" id="auth-close" aria-label="Close">' + I('close') + '</button>' +
           '<h2 id="auth-title">Welcome back</h2><p class="auth-sub" id="auth-sub">Sign in to continue to your workspace.</p>' +
           '<div class="auth-tabs"><button data-mode="login" class="active">Sign In</button><button data-mode="register">Create Account</button></div>' +
