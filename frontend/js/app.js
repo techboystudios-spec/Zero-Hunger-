@@ -586,6 +586,124 @@ function createDonationForm() {
     qs('create-donation-form').onsubmit = submitDonation;
     initDonationFormStepper();
     bindActions(view());
+  }function initDonationFormStepper() {
+    var step = 1;
+    var total = 3;
+    var prev = qs('donation-prev');
+    var next = qs('donation-next');
+    var submit = qs('donation-submit');
+    var form = qs('create-donation-form');
+    if (!form || !prev || !next || !submit) return;
+
+    function showStep(n) {
+      step = n;
+      view().querySelectorAll('[data-step]').forEach(function (el) {
+        el.classList.toggle('is-active', Number(el.getAttribute('data-step')) === step);
+      });
+      view().querySelectorAll('[data-step-pill]').forEach(function (el) {
+        var s = Number(el.getAttribute('data-step-pill'));
+        el.classList.toggle('is-active', s === step);
+        el.classList.toggle('is-done', s < step);
+      });
+      prev.style.display = step > 1 ? '' : 'none';
+      next.style.display = step < total ? '' : 'none';
+      submit.style.display = step === total ? '' : 'none';
+      if (step === 3) renderDonationReview();
+      // keep the form in view when moving between steps on smaller screens
+      if (form && typeof form.scrollIntoView === 'function') {
+        var rect = form.getBoundingClientRect();
+        if (rect.top < 80 || rect.bottom > window.innerHeight) {
+          try { form.scrollIntoView({ behavior: (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth', block: 'start' }); } catch (e) { form.scrollIntoView(); }
+        }
+      }
+    }
+
+    function clearMsg() {
+      var g = qs('global-msg');
+      if (g) { g.classList.add('hidden'); g.textContent = ''; g.className = 'message hidden'; }
+    }
+
+    function validateStep(n) {
+      if (n === 1) {
+        var name = UI.val('f-name');
+        var q = parseFloat(UI.val('f-qty'));
+        if (!name) { showGlobal('Enter a food name.', 'error'); return false; }
+        if (!(q > 0)) { showGlobal('Quantity must be greater than zero.', 'error'); return false; }
+        return true;
+      }
+      if (n === 2) {
+        var deadline = UI.val('f-deadline');
+        var prep = UI.val('f-prep');
+        var pickup = UI.val('f-pickup-time');
+        if (!deadline || new Date(deadline).getTime() <= Date.now()) { showGlobal('Choose a future collection deadline.', 'error'); return false; }
+        if (prep && new Date(prep).getTime() >= new Date(deadline).getTime()) { showGlobal('Preparation time must be before the deadline.', 'error'); return false; }
+        if (pickup && new Date(pickup).getTime() > new Date(deadline).getTime()) { showGlobal('Pickup time must be before the deadline.', 'error'); return false; }
+        if (!UI.val('f-city') || !UI.val('f-address')) { showGlobal('City and pickup address are required.', 'error'); return false; }
+        if (!UI.checked('f-safety')) { showGlobal('Please confirm food safety.', 'error'); return false; }
+        return true;
+      }
+      return true;
+    }
+
+    function renderDonationReview() {
+      var host = qs('donation-review');
+      if (!host) return;
+      var items = [
+        ['Food name', UI.val('f-name')],
+        ['Category', catLabel(UI.val('f-category'))],
+        ['Quantity', (UI.val('f-qty') || '-') + ' ' + (UI.val('f-unit') || '')],
+        ['Condition', UI.val('f-condition') || '-'],
+        ['Preparation time', UI.val('f-prep') ? UI.fmtDate(UI.val('f-prep')) : 'Not specified'],
+        ['Safe collection deadline', UI.val('f-deadline') ? UI.fmtDate(UI.val('f-deadline')) : '-'],
+        ['Preferred pickup time', UI.val('f-pickup-time') ? UI.fmtDate(UI.val('f-pickup-time')) : 'Not specified'],
+        ['City', UI.val('f-city') || '-'],
+        ['Pickup address', UI.val('f-address') || '-'],
+        ['Allergens', UI.val('f-allergens') || 'None specified'],
+        ['Storage', UI.val('f-storage') || 'Not specified'],
+        ['Instructions', UI.val('f-instructions') || 'None'],
+        ['Photo', uploadedImageUrl ? 'Uploaded' : ((qs('f-photo') && qs('f-photo').files && qs('f-photo').files[0]) ? 'Selected (not uploaded yet)' : 'No photo uploaded')]
+      ];
+      host.innerHTML = items.map(function (it) {
+        var full = (it[0] === 'Pickup address' || it[0] === 'Instructions' || it[0] === 'Description');
+        return '<div class="review-item' + (full ? ' full' : '') + '"><span class="k">' + esc(it[0]) + '</span><div class="v">' + esc(String(it[1])) + '</div></div>';
+      }).join('');
+    }
+
+    prev.addEventListener('click', function () {
+      if (step > 1) { clearMsg(); showStep(step - 1); }
+    });
+    next.addEventListener('click', function () {
+      if (validateStep(step)) { clearMsg(); showStep(step + 1); }
+    });
+
+    // Prevent accidental Enter-submit on steps 1-2 (except textarea). Enter triggers Continue instead.
+    form.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter') return;
+      var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : '';
+      if (tag === 'textarea') return;
+      if (step < total) {
+        ev.preventDefault();
+        next.click();
+      }
+      // On step 3, allow normal submit behavior (button/Enter submits the form)
+    });
+
+    // Photo preview (UI only)
+    var photoInput = qs('f-photo');
+    if (photoInput) {
+      photoInput.addEventListener('change', function () {
+        var file = photoInput.files && photoInput.files[0];
+        var wrap = qs('photo-preview');
+        var img = qs('photo-preview-img');
+        if (!wrap || !img) return;
+        if (!file) { wrap.classList.remove('has-image'); img.removeAttribute('src'); return; }
+        var reader = new FileReader();
+        reader.onload = function (ev) { img.src = String(ev.target && ev.target.result || ''); wrap.classList.add('has-image'); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    showStep(1);
   }  async function submitDonation(e) {
     e.preventDefault();
     if (donationSubmitInFlight) return; // prevent duplicate submissions while request is processing
