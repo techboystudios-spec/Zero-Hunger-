@@ -217,7 +217,7 @@
     if (d.food_name) {
       var qtyText = (d.quantity ? (d.quantity + ' ' + (d.quantity_unit || '')) : '').trim();
       summary = '<div class="donation-success-summary">' +
-        '<span class="trust-badge">' + UI.icon('leaf') + ' ' + esc(d.food_name) + (qtyText ? ' ┬╖ ' + esc(qtyText) : '') + '</span>' +
+        '<span class="trust-badge">' + UI.icon('leaf') + ' ' + esc(d.food_name) + (qtyText ? '  ·  ' + esc(qtyText) : '') + '</span>' +
         (d.city ? '<span class="trust-badge">' + UI.icon('pin') + ' ' + esc(d.city) + '</span>' : '') +
       '</div>';
     }
@@ -488,7 +488,7 @@
   }
 
   function impactCard(impact) {
-    var nextText = impact.next ? ('Next pickup: <strong>' + esc(impact.next.food_name || 'Donation') + '</strong> ┬╖ ' + UI.deadlineBadge(impact.next.safe_collection_deadline, impact.next.status)) : 'No upcoming pickup deadlines. You\'re all caught up.';
+    var nextText = impact.next ? ('Next pickup: <strong>' + esc(impact.next.food_name || 'Donation') + '</strong>  ·  ' + UI.deadlineBadge(impact.next.safe_collection_deadline, impact.next.status)) : 'No upcoming pickup deadlines. You\'re all caught up.';
     var progress = impact.total > 0 ? Math.min(100, Math.round((impact.completed / impact.total) * 100)) : 0;
     var breakdown = [
       { label: 'Available', value: impact.active, color: 'linear-gradient(90deg,#46B5B4,#28C78D)' },
@@ -819,7 +819,7 @@ function createDonationForm() {
       var counts = {};
       d.forEach(function (x) { counts[x.status || 'unknown'] = (counts[x.status || 'unknown'] || 0) + 1; });
       var latest = d[0];
-      var timelinePanel = latest ? panel('Latest donation progress', '<div style="margin-bottom:10px"><strong>' + esc(latest.food_name || 'Donation') + '</strong> <span class="muted small">┬╖ ' + esc(UI.statusLabel(latest.status)) + '</span></div>' + donationTimeline(latest.status), { sub: 'A quick view of where your most recent donation stands.' }) : '';
+      var timelinePanel = latest ? panel('Latest donation progress', '<div style="margin-bottom:10px"><strong>' + esc(latest.food_name || 'Donation') + '</strong> <span class="muted small"> ·  ' + esc(UI.statusLabel(latest.status)) + '</span></div>' + donationTimeline(latest.status), { sub: 'A quick view of where your most recent donation stands.' }) : '';
       view().innerHTML = statGrid(Object.keys(counts).map(function (k) {
         return statCard(k.replace(/_/g, ' '), counts[k], UI.statusIconName(k));
       })) + timelinePanel + panel('Live status', table(donationColumns(), d, 'No donations to track.', action('Create a donation', 'goto', 'create', 'btn-primary btn-sm')), { flush: true }) + donorFab();
