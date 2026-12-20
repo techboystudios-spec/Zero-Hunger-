@@ -54,97 +54,148 @@
       catch (e2) { clearDonationCelebration(); return; }
     }
 
-    var colors = ['#28C78D', '#46B5B4', '#F6C445', '#F36A45', '#2C8C8B', '#5FD3A8', '#F9A66C', '#4E8EDB', '#E86A6A'];
-    var shapes = ['square', 'circle'];
-    // Add rectangle / paper-strip shapes when supported for richer confetti variety
+    // Premium, brand-aligned palette (rich greens/teals with warm gold, soft coral, and calm blue accents)
+    var colors = [
+      '#1FAE72', '#34C98A', '#2C8C8B', '#46B5B4', // greens & teals
+      '#E7C66A', '#F3D58A',                         // soft gold / champagne
+      '#F29A6A', '#E86A5A',                         // warm orange / subtle coral-red
+      '#6FAFE0', '#F4F1E8'                          // calm blue accent + warm ivory
+    ];
+
+    // Base shapes (always available)
+    var baseShapes = ['circle', 'square'];
+    var ribbonShapes = baseShapes.slice();
+    var petalShapes = baseShapes.slice();
+
+    // Premium custom shapes (rectangles, ribbons, diamonds, paper strips) when supported
     if (typeof window.confetti.shapeFromPath === 'function') {
       try {
-        shapes.push(window.confetti.shapeFromPath({ path: 'M0 0h10v4H0z' }));   // small rectangle
-        shapes.push(window.confetti.shapeFromPath({ path: 'M0 0h3v12H0z' }));  // paper strip
+        var ribbon = window.confetti.shapeFromPath({ path: 'M0 0 L10 2 L9 14 L-1 12 Z' });      // ribbon / streamer
+        var strip = window.confetti.shapeFromPath({ path: 'M0 0 H3 V14 H0 Z' });                 // slim paper strip
+        var diamond = window.confetti.shapeFromPath({ path: 'M5 0 L10 5 L5 10 L0 5 Z' });        // diamond
+        var softRect = window.confetti.shapeFromPath({ path: 'M0 1 H10 V7 H0 Z' });              // rounded-feel rectangle
+        var petal = window.confetti.shapeFromPath({ path: 'M5 0 C8 2 10 5 5 10 C0 5 2 2 5 0 Z' }); // petal
+        ribbonShapes = ribbonShapes.concat([ribbon, strip, softRect, ribbon, strip]);
+        petalShapes = petalShapes.concat([diamond, petal, softRect, diamond]);
       } catch (e) { /* fall back to default shapes */ }
     }
-    var endAt = Date.now() + 3200;
+
+    var endAt = Date.now() + 3400;
+    var defaults = {
+      colors: colors,
+      ticks: 420,
+      gravity: 0.92,
+      decay: 0.935,
+      startVelocity: 38,
+      zIndex: 600,
+      scalar: 1
+    };
+
+    function shoot(opts) {
+      myConfetti(Object.assign({}, defaults, opts));
+    }
+
+    // Elegant opening cascade from the top (layered for depth)
+    shoot({
+      particleCount: 70,
+      angle: 90,
+      spread: 85,
+      startVelocity: 46,
+      origin: { x: 0.5, y: 0.06 },
+      shapes: petalShapes,
+      scalar: 1.15,
+      ticks: 460,
+      gravity: 0.9
+    });
+    shoot({
+      particleCount: 45,
+      angle: 90,
+      spread: 110,
+      startVelocity: 34,
+      origin: { x: 0.5, y: 0.08 },
+      shapes: ribbonShapes,
+      scalar: 0.9,
+      ticks: 440
+    });
+
+    // Soft side accents for a balanced, premium composition
+    setTimeout(function () {
+      shoot({ particleCount: 28, angle: 65, spread: 60, startVelocity: 40, origin: { x: 0.15, y: 0.1 }, shapes: petalShapes, scalar: 1.05, drift: 0.25 });
+      shoot({ particleCount: 28, angle: 115, spread: 60, startVelocity: 40, origin: { x: 0.85, y: 0.1 }, shapes: petalShapes, scalar: 1.05, drift: -0.25 });
+    }, 160);
+    setTimeout(function () {
+      shoot({ particleCount: 18, angle: 75, spread: 55, startVelocity: 32, origin: { x: 0.28, y: 0.06 }, shapes: ribbonShapes, scalar: 0.85, drift: 0.15 });
+      shoot({ particleCount: 18, angle: 105, spread: 55, startVelocity: 32, origin: { x: 0.72, y: 0.06 }, shapes: ribbonShapes, scalar: 0.85, drift: -0.15 });
+    }, 320);
 
     function frame() {
       var timeLeft = endAt - Date.now();
       if (timeLeft <= 0) return;
+      var progress = timeLeft / 3400;
 
-      // Two gentle side-origin bursts for a natural "shower from top" feel
-      var particleCount = Math.max(2, Math.round(10 * (timeLeft / 3200)));
-      myConfetti({
-        particleCount: particleCount,
+      // Gentle continuous top shower (fewer, finer pieces for a polished feel)
+      var count = Math.max(1, Math.round(6 * progress));
+      shoot({
+        particleCount: count,
         angle: 60,
-        spread: 70,
-        startVelocity: 45,
-        decay: 0.92,
-        gravity: 1.05,
-        drift: 0.2,
-        ticks: 320,
-        origin: { x: 0, y: 0.12 },
-        colors: colors,
-        shapes: shapes,
-        scalar: 1.0,
-        zIndex: 600
+        spread: 55,
+        startVelocity: 30,
+        origin: { x: 0, y: 0.1 },
+        shapes: ribbonShapes,
+        scalar: 0.85,
+        drift: 0.35,
+        ticks: 420,
+        gravity: 0.95
       });
-      myConfetti({
-        particleCount: particleCount,
+      shoot({
+        particleCount: count,
         angle: 120,
-        spread: 70,
-        startVelocity: 45,
-        decay: 0.92,
-        gravity: 1.05,
-        drift: -0.2,
-        ticks: 320,
-        origin: { x: 1, y: 0.12 },
-        colors: colors,
-        shapes: shapes,
-        scalar: 1.0,
-        zIndex: 600
+        spread: 55,
+        startVelocity: 30,
+        origin: { x: 1, y: 0.1 },
+        shapes: ribbonShapes,
+        scalar: 0.85,
+        drift: -0.35,
+        ticks: 420,
+        gravity: 0.95
       });
 
-      // Occasional paper-strip pieces for variety
-      if (Math.random() > 0.65) {
-        myConfetti({
-          particleCount: 3,
+      // Occasional larger "hero" pieces drifting down the center
+      if (Math.random() > 0.72) {
+        shoot({
+          particleCount: 2,
           angle: 90,
-          spread: 100,
-          startVelocity: 35,
-          decay: 0.93,
-          gravity: 1.1,
-          drift: (Math.random() - 0.5) * 0.8,
-          ticks: 340,
-          origin: { x: Math.random() * 0.6 + 0.2, y: 0.05 },
-          colors: colors,
-          shapes: shapes,
-          scalar: 1.15,
-          flat: false,
-          zIndex: 600
+          spread: 70,
+          startVelocity: 24,
+          origin: { x: 0.2 + Math.random() * 0.6, y: 0.04 },
+          shapes: petalShapes,
+          scalar: 1.25,
+          drift: (Math.random() - 0.5) * 0.6,
+          ticks: 480,
+          gravity: 0.88,
+          flat: false
+        });
+      }
+
+      // Light sparkle-like small dots for depth
+      if (Math.random() > 0.78) {
+        shoot({
+          particleCount: 2,
+          angle: 90,
+          spread: 120,
+          startVelocity: 18,
+          origin: { x: Math.random(), y: 0.02 },
+          shapes: ['circle'],
+          colors: ['#F3D58A', '#F4F1E8', '#AEE8D2', '#9FD3F3'],
+          scalar: 0.55,
+          drift: (Math.random() - 0.5) * 0.4,
+          ticks: 360,
+          gravity: 0.85
         });
       }
 
       requestAnimationFrame(frame);
     }
-
-    // Impressive opening burst from top-center
-    myConfetti({
-      particleCount: 90,
-      angle: 90,
-      spread: 100,
-      startVelocity: 55,
-      decay: 0.91,
-      gravity: 1.0,
-      ticks: 360,
-      origin: { x: 0.5, y: 0.08 },
-      colors: colors,
-      shapes: shapes,
-      scalar: 1.05,
-      zIndex: 600
-    });
-    // A couple of accent bursts for depth
-    setTimeout(function () {
-      myConfetti({ particleCount: 45, angle: 70, spread: 80, startVelocity: 48, decay: 0.92, gravity: 1.05, ticks: 320, origin: { x: 0.2, y: 0.1 }, colors: colors, shapes: shapes, scalar: 0.95, zIndex: 600 });
-      myConfetti({ particleCount: 45, angle: 110, spread: 80, startVelocity: 48, decay: 0.92, gravity: 1.05, ticks: 320, origin: { x: 0.8, y: 0.1 }, colors: colors, shapes: shapes, scalar: 0.95, zIndex: 600 });
-    }, 180);
 
     requestAnimationFrame(frame);
 
@@ -153,7 +204,7 @@
       var overlay = document.getElementById('donation-confetti-overlay');
       if (overlay) overlay.remove();
       confettiCleanupTimer = null;
-    }, 5200);
+    }, 5600);
   }
 
   function showDonationSuccessCard() {
