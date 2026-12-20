@@ -207,10 +207,20 @@
     }, 5600);
   }
 
-  function showDonationSuccessCard() {
+  function showDonationSuccessCard(details) {
     var existing = document.getElementById('donation-success-card');
     if (existing) existing.remove();
     if (successCardTimer) { clearTimeout(successCardTimer); successCardTimer = null; }
+
+    var d = details || {};
+    var summary = '';
+    if (d.food_name) {
+      var qtyText = (d.quantity ? (d.quantity + ' ' + (d.quantity_unit || '')) : '').trim();
+      summary = '<div class="donation-success-summary">' +
+        '<span class="trust-badge">' + UI.icon('leaf') + ' ' + esc(d.food_name) + (qtyText ? ' · ' + esc(qtyText) : '') + '</span>' +
+        (d.city ? '<span class="trust-badge">' + UI.icon('pin') + ' ' + esc(d.city) + '</span>' : '') +
+      '</div>';
+    }
 
     var card = document.createElement('div');
     card.id = 'donation-success-card';
@@ -224,7 +234,9 @@
       '<div class="donation-success-body">' +
         '<span class="donation-success-eyebrow">Donation created</span>' +
         '<h3 class="donation-success-title">Your Donation Has Been Created Successfully!</h3>' +
-        '<p class="donation-success-text">Thank you for being part of the Zero Hunger mission. Your generosity can make a meaningful difference in someone\'s life.</p>' +
+        '<p class="donation-success-text">Thank you for being part of the Zero Hunger mission. Your generosity can make a meaningful difference in someone\u2019s life.</p>' +
+        summary +
+        '<div class="donation-success-actions"><a class="btn btn-primary btn-xs" href="#/donor/donations">View my donation</a><a class="btn btn-outline btn-xs" href="#/donor/create">Create another</a></div>' +
       '</div>' +
       '<button type="button" class="donation-success-close" aria-label="Dismiss notification">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>' +
@@ -240,14 +252,17 @@
       if (successCardTimer) { clearTimeout(successCardTimer); successCardTimer = null; }
       dismiss();
     });
+    card.querySelectorAll('a[href^="#/donor/"]').forEach(function (a) {
+      a.addEventListener('click', function () { if (successCardTimer) { clearTimeout(successCardTimer); successCardTimer = null; } dismiss(); });
+    });
 
     document.body.appendChild(card);
-    successCardTimer = setTimeout(function () { successCardTimer = null; dismiss(); }, 6500);
+    successCardTimer = setTimeout(function () { successCardTimer = null; dismiss(); }, 8000);
   }
 
-  function celebrateSuccessfulDonation() {
+  function celebrateSuccessfulDonation(details) {
     launchDonationConfetti();
-    showDonationSuccessCard();
+    showDonationSuccessCard(details);
   }
 
   // Values match the exact labels allowed by database/schema.sql and the demo seed.
@@ -475,6 +490,12 @@
   function impactCard(impact) {
     var nextText = impact.next ? ('Next pickup: <strong>' + esc(impact.next.food_name || 'Donation') + '</strong> · ' + UI.deadlineBadge(impact.next.safe_collection_deadline, impact.next.status)) : 'No upcoming pickup deadlines. You\'re all caught up.';
     var progress = impact.total > 0 ? Math.min(100, Math.round((impact.completed / impact.total) * 100)) : 0;
+    var breakdown = [
+      { label: 'Available', value: impact.active, color: 'linear-gradient(90deg,#46B5B4,#28C78D)' },
+      { label: 'Completed', value: impact.completed, color: 'linear-gradient(90deg,#28C78D,#7DD9B5)' },
+      { label: 'Pending requests', value: impact.pending, color: 'linear-gradient(90deg,#F4C95D,#F08A5D)' }
+    ];
+    var max = Math.max(1, breakdown.reduce(function(m,b){ return Math.max(m, b.value); }, 0));
     return '<section class="panel impact-panel">' +
       '<div class="panel-body impact-body">' +
         '<div class="impact-copy">' +
@@ -482,6 +503,9 @@
           '<h3>Turning surplus into real support</h3>' +
           '<p class="muted">You\'ve listed <strong>' + esc(UI.fmtNumber(impact.totalQty)) + ' ' + esc(impact.topUnit) + '</strong> of food so far. Every safe handover helps a neighbour and keeps good food out of landfill.</p>' +
           '<div class="impact-next">' + nextText + '</div>' +
+          '<div class="impact-bars">' + breakdown.map(function(b){
+            return '<div class="impact-bar-row"><div class="impact-bar-label"><span>' + esc(b.label) + '</span><span>' + esc(b.value) + '</span></div><div class="impact-bar-track"><div class="impact-bar-fill" style="width:' + Math.round((b.value/max)*100) + '%;background:' + b.color + '"></div></div></div>';
+          }).join('') + '</div>' +
         '</div>' +
         '<div class="impact-metrics">' +
           '<div class="impact-metric"><span class="impact-metric-value">' + esc(UI.fmtNumber(impact.completed)) + '</span><span class="impact-metric-label">Completed handovers</span></div>' +
@@ -590,11 +614,11 @@ function createDonationForm() {
     try {
       var created = await ZH.post('/api/donations', body);
       // Trigger celebration ONLY after Supabase/API confirms the donation was saved successfully
-      if (created && created.id) {
-        celebrateSuccessfulDonation();
+      if (created && (created.id || created.food_name)) {
+        celebrateSuccessfulDonation(created);
       } else {
         // Defensive: treat a truthy/returned response as success, but still be safe
-        celebrateSuccessfulDonation();
+        celebrateSuccessfulDonation(body);
       }
       UI.toast('Your donation is now visible to receivers.', 'success', 'Donation published');
       location.hash = '#/donor/donations';
@@ -624,6 +648,32 @@ function createDonationForm() {
     } catch (e) { status.textContent = 'Upload failed.'; showGlobal(e.message, 'error'); }
   }
 
+  function donorFab() {
+    return '<button class="btn btn-primary mobile-fab" data-action="goto" data-id="create" aria-label="Create new donation">' + UI.icon('plus') + ' New Donation</button>';
+  }
+
+  function donationTimeline(status) {
+    var s = String(status || '').toLowerCase();
+    if (['rejected', 'cancelled', 'expired', 'withdrawn'].indexOf(s) >= 0) {
+      return '<div class="trust-row"><span class="trust-badge warn">' + UI.icon('clock') + ' Status: ' + esc(UI.statusLabel(s)) + '</span></div>';
+    }
+    var steps = [
+      { key: 'listed', label: 'Listed', sub: 'Donation published' },
+      { key: 'requested', label: 'Requested', sub: 'Receiver interest' },
+      { key: 'approved', label: 'Approved', sub: 'Pickup arranged' },
+      { key: 'completed', label: 'Collected', sub: 'Handover done' }
+    ];
+    var idx = 0;
+    if (s === 'pending' || s === 'partially_reserved') idx = 1;
+    if (s === 'approved' || s === 'ready_for_collection') idx = 2;
+    if (s === 'collected' || s === 'completed') idx = 3;
+    return '<div class="timeline" aria-label="Donation progress">' + steps.map(function (st, i) {
+      var cls = i < idx ? 'is-done' : (i === idx ? 'is-current' : '');
+      var dot = i < idx ? UI.icon('check') : String(i + 1);
+      return '<div class="timeline-step ' + cls + '"><div class="timeline-dot">' + dot + '</div><span class="timeline-label">' + esc(st.label) + '</span><span class="timeline-sub">' + esc(st.sub) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
   async function donorDonations() {
     view().innerHTML = UI.skeleton('table');
     try {
@@ -639,7 +689,7 @@ function createDonationForm() {
         flush: true,
         sub: 'Newly published donations appear here immediately.',
         actions: action('New donation', 'goto', 'create', 'btn-primary')
-      });
+      }) + donorFab();
       bindActions(view());
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
@@ -650,10 +700,13 @@ function createDonationForm() {
       var d = all(await ZH.get('/api/donations/my'));
       var counts = {};
       d.forEach(function (x) { counts[x.status || 'unknown'] = (counts[x.status || 'unknown'] || 0) + 1; });
+      var latest = d[0];
+      var timelinePanel = latest ? panel('Latest donation progress', '<div style="margin-bottom:10px"><strong>' + esc(latest.food_name || 'Donation') + '</strong> <span class="muted small">· ' + esc(UI.statusLabel(latest.status)) + '</span></div>' + donationTimeline(latest.status), { sub: 'A quick view of where your most recent donation stands.' }) : '';
       view().innerHTML = statGrid(Object.keys(counts).map(function (k) {
         return statCard(k.replace(/_/g, ' '), counts[k], UI.statusIconName(k));
-      })) + panel('Live status', table(donationColumns(), d, 'No donations to track.', action('Create a donation', 'goto', 'create', 'btn-primary btn-sm')), { flush: true });
+      })) + timelinePanel + panel('Live status', table(donationColumns(), d, 'No donations to track.', action('Create a donation', 'goto', 'create', 'btn-primary btn-sm')), { flush: true }) + donorFab();
       animateStatValues(view());
+      bindActions(view());
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
 
@@ -688,7 +741,7 @@ function createDonationForm() {
         flush: true,
         sub: 'Every donation you publish is listed here.',
         actions: action('New donation', 'goto', 'create', 'btn-primary')
-      });
+      }) + donorFab();
       bindActions(view());
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
@@ -808,18 +861,46 @@ function createDonationForm() {
       '<div class="field"><label>Minimum quantity</label>' + input('bf-min', 'number', '', '0', 'min="0" step="0.5"') + '</div>' +
       '<div class="field"><label>Before expiry</label>' + input('bf-expiry', 'date', '', 'Any date') + '</div>' +
       '<button class="btn btn-primary" data-action="apply-filters">Apply</button>' +
-      '</div><div class="form-actions" style="margin-top:14px">' +
+      '</div>' +
+      '<div class="filter-chips" aria-label="Quick filters">' +
+        '<button type="button" class="chip" data-chip="all">All</button>' +
+        '<button type="button" class="chip" data-chip="veg">Vegetarian</button>' +
+        '<button type="button" class="chip" data-chip="soon">Expiring soon</button>' +
+        '<button type="button" class="chip" data-chip="cooked">Cooked meals</button>' +
+        '<button type="button" class="chip" data-chip="bakery">Bakery</button>' +
+      '</div>' +
+      '<div class="form-actions" style="margin-top:14px">' +
       action('Clear filters', 'reset-filters', '', 'btn-ghost') +
       action('Show smart recommendations', 'recommend', '', 'btn-outline') + '</div></div></div>';
   }
 
   async function receiverBrowse() {
-    view().innerHTML = browseForm() + '<div id="browse-results"><div class="loading-block"><div class="spinner"></div><span>Browsing available food...</span></div></div>';
+    view().innerHTML = browseForm() + '<div id="browse-results">' + UI.skeleton('cards') + '</div>';
     bindActions(view());
     try {
       lastDonations = all(await ZH.get('/api/donations'));
       renderBrowse(lastDonations);
+      bindFilterChips();
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(qs('browse-results'), e.message); }
+  }
+
+  function bindFilterChips() {
+    var chips = view().querySelectorAll('[data-chip]');
+    if (!chips.length) return;
+    function setActive(name) { chips.forEach(function(c){ c.classList.toggle('is-active', c.getAttribute('data-chip')===name); }); }
+    setActive('all');
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var kind = chip.getAttribute('data-chip');
+        setActive(kind);
+        var search = qs('bf-search'), cat = qs('bf-category'), expiry = qs('bf-expiry'), minq = qs('bf-min');
+        if (kind === 'all') { if(search) search.value=''; if(cat) cat.value=''; if(expiry) expiry.value=''; if(minq) minq.value=''; renderBrowse(lastDonations); return; }
+        if (kind === 'veg') { if(search) search.value=''; if(cat) cat.value=''; if(expiry) expiry.value=''; if(minq) minq.value=''; renderBrowse(lastDonations.filter(function(d){ return !!d.is_vegetarian; })); return; }
+        if (kind === 'soon') { if(search) search.value=''; if(cat) cat.value=''; if(expiry) expiry.value=''; if(minq) minq.value=''; renderBrowse(lastDonations.filter(function(d){ var t=new Date(d.safe_collection_deadline).getTime(); return !isNaN(t) && t>Date.now() && (t-Date.now()) <= 6*3600000; })); return; }
+        if (kind === 'cooked') { if(search) search.value=''; if(cat) cat.value='Cooked meals'; if(expiry) expiry.value=''; if(minq) minq.value=''; applyFilters(); return; }
+        if (kind === 'bakery') { if(search) search.value=''; if(cat) cat.value='Bakery items'; if(expiry) expiry.value=''; if(minq) minq.value=''; applyFilters(); return; }
+      });
+    });
   }
 
   function renderBrowse(items) {
@@ -1091,6 +1172,8 @@ function createDonationForm() {
     if (name === 'apply-filters') { applyFilters(); return; }
     if (name === 'reset-filters') {
       ['bf-search', 'bf-category', 'bf-city', 'bf-min', 'bf-expiry'].forEach(function (x) { if (qs(x)) qs(x).value = ''; });
+      var chips = view().querySelectorAll('[data-chip]');
+      chips.forEach(function(c){ c.classList.toggle('is-active', c.getAttribute('data-chip') === 'all'); });
       renderBrowse(lastDonations); return;
     }
     if (name === 'recommend') { recommendations(); return; }

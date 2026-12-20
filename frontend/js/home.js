@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Zero Hunger — public homepage behaviour.
+   Zero Hunger - public homepage behaviour.
    Loads real statistics and a sanitized donation preview from the C++ API.
    ========================================================================== */
 (function (global) {
@@ -10,34 +10,72 @@
       var name = el.getAttribute('data-icon');
       el.innerHTML = UI.icon(name);
       if (el.classList.contains('dot') || el.classList.contains('stat-icon')) {
-        el.querySelector('svg').style.width = '50%';
-        el.querySelector('svg').style.height = '50%';
+        var svg = el.querySelector('svg');
+        if (svg) { svg.style.width = '50%'; svg.style.height = '50%'; }
       }
     });
   }
 
   function statCard(value, label, iconName, accent) {
     return '<div class="stat-card fade-up"><div class="stat-icon" style="' + (accent || '') + '">' + UI.icon(iconName) + '</div>' +
-      '<div class="stat-value">' + UI.esc(UI.fmtNumber(value)) + '</div><div class="stat-label">' + UI.esc(label) + '</div></div>';
+      '<div class="stat-value" data-count="' + UI.esc(value) + '">0</div><div class="stat-label">' + UI.esc(label) + '</div></div>';
   }
 
-function setHeroStat(id, value) {
+  function setHeroStat(id, value) {
     var el = document.getElementById(id);
     if (!el) return;
     if (UI.animateCount) UI.animateCount(el, Number(value || 0), 900);
     else el.textContent = UI.fmtNumber(value || 0);
-  }  function donationCard(d) {
+  }
+
+  function donationCard(d) {
     var img = d.image_url
       ? '<img src="' + UI.esc(d.image_url) + '" alt="Photo of ' + UI.esc(d.food_name || 'donated food') + '" width="600" height="338" loading="lazy">'
-      : '<div style="display:grid;place-items:center;height:100%">' + UI.icon('leaf') + '</div>';
+      : '<div style="display:grid;place-items:center;height:100%;min-height:170px;background:linear-gradient(135deg,rgba(70,181,180,.08),rgba(40,199,141,.08));color:var(--teal)">' + UI.icon('leaf') + '</div>';
     var qty = d.remaining_quantity != null ? d.remaining_quantity : d.quantity;
+    var deadline = d.safe_collection_deadline ? new Date(d.safe_collection_deadline) : null;
+    var deadlineText = deadline && !isNaN(deadline.getTime()) ? deadline.toLocaleString() : 'See details';
+    var urgent = deadline && !isNaN(deadline.getTime()) && (deadline.getTime() - Date.now()) <= 24 * 3600000 && deadline.getTime() > Date.now();
     return '<article class="donation-card fade-up">' +
-      '<div class="thumb">' + img + '<span class="cat-pill">' + UI.esc(d.category || 'Food') + '</span></div>' +
-      '<div class="donation-body"><h3>' + UI.esc(d.food_name) + '</h3>' +
-      '<div class="meta"><span>' + UI.icon('pin') + UI.esc(d.city || 'Location shared after sign-in') + '</span>' +
-      '<span>' + UI.icon('clock') + UI.esc(UI.fmtDate(d.safe_collection_deadline)) + '</span></div>' +
-      '<div class="donation-foot"><span class="qty-chip">' + UI.esc(qty) + ' ' + UI.esc(d.unit || '') + ' available</span>' +
-      '<button class="btn btn-outline btn-xs" data-auth="register" data-role="receiver">Request</button></div></div></article>';
+      '<div class="donation-media">' + img + '</div>' +
+      '<div class="donation-body">' +
+      '<div class="donation-top"><span class="category-pill">' + UI.esc(d.category || 'Food') + '</span>' +
+      '<span class="status-pill ' + (d.status === 'available' ? 'status-available' : 'status-approved') + '"><span class="status-dot" aria-hidden="true"></span>' + UI.esc((d.status || 'available').replace('_', ' ')) + '</span></div>' +
+      '<h3>' + UI.esc(d.food_name || 'Food donation') + '</h3>' +
+      '<p class="muted small">' + UI.esc(d.city || 'Local community') + ' · ' + UI.esc(qty) + ' ' + UI.esc(d.quantity_unit || d.unit || '') + ' available</p>' +
+      '<div class="trust-row" style="margin:10px 0"><span class="trust-badge">' + UI.icon('shield') + ' Safety confirmed</span>' + (urgent ? '<span class="trust-badge warn">' + UI.icon('clock') + ' Pickup soon</span>' : '') + '</div>' +
+      '<div class="donation-meta"><span>' + UI.icon('clock') + ' Safe until ' + UI.esc(deadlineText) + '</span></div>' +
+      '<button class="btn btn-primary btn-sm" data-auth="register" data-role="receiver" style="margin-top:14px">Request This Food</button>' +
+      '</div></article>';
+  }
+
+  async function loadStats() {
+    var host = document.getElementById('public-stats');
+    var note = document.getElementById('stats-note');
+    try {
+      var d = await ZH.get('/api/public/stats');
+      var members = (Number(d.verified_donors) || 0) + (Number(d.verified_receivers) || 0);
+      host.innerHTML =
+        statCard(d.total_donations || 0, 'Donations listed', 'box') +
+        statCard(d.active_donations || 0, 'Available right now', 'leaf', 'color:var(--green-dark);background:rgba(40,199,141,.13)') +
+        statCard(d.completed_donations || 0, 'Handovers completed', 'check', 'color:var(--orange-dark);background:rgba(243,106,69,.12)') +
+        statCard(members, 'Verified community members', 'users', 'color:var(--teal-dark)');
+      host.querySelectorAll('.stat-value[data-count]').forEach(function (el) {
+        if (UI.animateCount) UI.animateCount(el, Number(el.getAttribute('data-count') || 0), 1000);
+      });
+      setHeroStat('hero-stat-donations', d.total_donations || 0);
+      setHeroStat('hero-stat-available', d.active_donations || 0);
+      setHeroStat('hero-stat-members', members);
+      note.textContent = d.demo
+        ? 'Demo mode: figures come from fictional in-memory sample data and reset when the server restarts.'
+        : 'Live figures from Supabase. Updated whenever the page loads.';
+    } catch (e) {
+      host.innerHTML = statCard(0, 'Donations listed', 'box') + statCard(0, 'Available right now', 'leaf') +
+        statCard(0, 'Handovers completed', 'check') + statCard(0, 'Verified community members', 'users');
+      host.querySelectorAll('.stat-value[data-count]').forEach(function (el) { el.textContent = '0'; });
+      setHeroStat('hero-stat-donations', 0); setHeroStat('hero-stat-available', 0); setHeroStat('hero-stat-members', 0);
+      note.textContent = 'Statistics are currently unavailable. Showing zero until the API is reachable.';
+    }
   }
 
   async function loadDonations() {
@@ -46,13 +84,13 @@ function setHeroStat(id, value) {
       var list = await ZH.get('/api/public/donations');
       var arr = Array.isArray(list) ? list : (list.items || list.donations || []);
       host.innerHTML = arr.length ? arr.slice(0, 6).map(donationCard).join('')
-        : '<div class="panel" style="grid-column:1/-1"><div class="empty-state">' + UI.icon('box') +
+        : '<div class="panel" style="grid-column:1/-1"><div class="empty-state empty-state-rich"><div class="empty-illus" aria-hidden="true">' + UI.icon('leaf') + '</div>' +
           '<strong>No donations available yet</strong><span>Be the first to share surplus food in your community.</span>' +
-          '<button class="btn btn-primary btn-sm" data-auth="register" data-role="donor" style="margin-top:14px">Donate Food</button></div></div>';
+          '<div class="empty-actions"><button class="btn btn-primary btn-sm" data-auth="register" data-role="donor">Donate Food</button></div></div></div>';
       bindAuthButtons(host);
       renderIcons();
     } catch (e) {
-      host.innerHTML = '<div class="panel" style="grid-column:1/-1"><div class="empty-state">' + UI.icon('box') +
+      host.innerHTML = '<div class="panel" style="grid-column:1/-1"><div class="empty-state empty-state-rich"><div class="empty-illus" aria-hidden="true">' + UI.icon('box') + '</div>' +
         '<strong>Preview unavailable</strong><span>The donation feed will appear when the API is reachable.</span></div></div>';
     }
   }
@@ -175,67 +213,30 @@ function setHeroStat(id, value) {
       });
       textEl.innerHTML = html;
     }
-    function clearTimer() {
-      if (timer) { window.clearTimeout(timer); timer = null; }
-    }
-    function schedule(fn, delay) {
-      if (destroyed) return;
-      clearTimer();
-      timer = window.setTimeout(fn, delay);
-    }
+    function clearTimer() { if (timer) { window.clearTimeout(timer); timer = null; } }
+    function schedule(fn, delay) { if (destroyed) return; clearTimer(); timer = window.setTimeout(fn, delay); }
     function step() {
       if (destroyed) return;
       var phrase = phrases[phraseIndex];
       if (!deleting) {
         charIndex += 1;
         render(phrase.slice(0, charIndex));
-        if (charIndex >= phrase.length) {
-          deleting = true;
-          schedule(step, 2000);
-          return;
-        }
-        schedule(step, 75);
-        return;
+        if (charIndex >= phrase.length) { deleting = true; schedule(step, 2000); return; }
+        schedule(step, 75); return;
       }
       charIndex -= 1;
       render(phrase.slice(0, Math.max(0, charIndex)));
-      if (charIndex <= 0) {
-        deleting = false;
-        phraseIndex = (phraseIndex + 1) % phrases.length;
-        schedule(step, 280);
-        return;
-      }
+      if (charIndex <= 0) { deleting = false; phraseIndex = (phraseIndex + 1) % phrases.length; schedule(step, 280); return; }
       schedule(step, 40);
     }
-    function start() {
-      if (destroyed || running || reduce) return;
-      running = true;
-      schedule(step, deleting ? 40 : 75);
-    }
-    function stop() {
-      running = false;
-      clearTimer();
-    }
+    function start() { if (destroyed || running || reduce) return; running = true; schedule(step, deleting ? 40 : 75); }
+    function stop() { running = false; clearTimer(); }
 
-    if (reduce) {
-      host.classList.add('is-static');
-      render(phrases[0]);
-      return;
-    }
-
+    if (reduce) { host.classList.add('is-static'); render(phrases[0]); return; }
     render('');
     start();
-
-    document.addEventListener('visibilitychange', function () {
-      if (destroyed) return;
-      if (document.hidden) stop();
-      else start();
-    });
-    window.addEventListener('beforeunload', function cleanup() {
-      destroyed = true;
-      stop();
-      window.removeEventListener('beforeunload', cleanup);
-    }, { once: true });
+    document.addEventListener('visibilitychange', function () { if (destroyed) return; if (document.hidden) stop(); else start(); });
+    window.addEventListener('beforeunload', function cleanup() { destroyed = true; stop(); window.removeEventListener('beforeunload', cleanup); }, { once: true });
   }
 
   global.applySocialLinks = async function () {
@@ -265,8 +266,6 @@ function setHeroStat(id, value) {
     loadStats();
     loadDonations();
     window.addEventListener('pageshow', function (e) { if (e.persisted) loadStats(); });
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) loadStats();
-    });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) loadStats(); });
   });
 })(window);
