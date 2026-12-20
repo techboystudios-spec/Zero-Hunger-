@@ -950,3 +950,48 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: .86rem; mi
 @media (prefers-reduced-motion: reduce) {
   .auth-aside-photo, .auth-aside::before, .auth-aside::after { animation: none !important; transform: none !important; }
 }
+
+/* ---------- Receiver request acceptance notice ---------- */
+.acceptance-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #CFEADF;
+  border-left: 4px solid var(--green);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.acceptance-icon {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(40,199,141,.14);
+  color: var(--green-dark);
+}
+.acceptance-icon svg { width: 20px; height: 20px; display: block; }
+.acceptance-body { flex: 1; min-width: 0; }
+.acceptance-heading { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acceptance-heading h3 { font-size: .98rem; font-weight: 800; color: var(--green-dark); letter-spacing: -.01em; }
+.acceptance-badge { font-size: .68rem; padding: 3px 9px; }
+.acceptance-message { margin: 4px 0 0; font-size: .84rem; line-height: 1.5; color: var(--ink-soft); }
+.acceptance-details { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px; font-size: .78rem; color: var(--ink-soft); }
+.acceptance-detail strong { color: var(--ink); font-weight: 700; }
+.acceptance-more { color: var(--teal-dark); font-weight: 700; }
+.request-accepted-inline { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.request-accepted-time { font-size: .74rem; color: var(--ink-soft); line-height: 1.35; }
+@media (max-width: 700px) {
+  .acceptance-notice { gap: 10px; padding: 12px 13px; margin-bottom: 14px; }
+  .acceptance-heading h3 { font-size: .92rem; }
+  .acceptance-message { font-size: .8rem; }
+  .acceptance-details { gap: 4px 10px; font-size: .75rem; }
+}

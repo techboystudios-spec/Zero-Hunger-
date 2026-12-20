@@ -443,7 +443,7 @@
       { label: 'Food', render: function (r) { return esc((r.donations && r.donations.food_name) || r.food_name || r.donation_id || '-'); }, strong: true },
       { label: forDonor ? 'Receiver' : 'Requested', render: function (r) { return forDonor ? esc((r.receivers && r.receivers.organization_name) || r.receiver_id || '-') : esc(r.requested_quantity); } },
       { label: 'Approved', key: 'approved_quantity' },
-      { label: 'Status', render: function (r) { return UI.statusPill(r.status); } },
+      { label: 'Status', render: function (r) { return !forDonor && receiverAcceptedStatus(r) ? receiverApprovedStatus(r) : UI.statusPill(r.status); } },
       { label: 'Date', render: function (r) { return esc(UI.fmtDate(r.created_at)); } }
     ];
     return cols;
@@ -775,27 +775,35 @@ function createDonationForm() {
     var raw = r.preferred_collection_time || r.pickup_time || d.pickup_time || d.safe_collection_deadline || r.safe_collection_deadline || r.updated_at;
     return raw ? UI.fmtDate(raw) : 'the scheduled pickup time';
   }
+  function receiverAcceptedStatus(r) {
+    return ['approved', 'ready_for_collection', 'ready'].indexOf(String(r && r.status || '').toLowerCase()) >= 0;
+  }
+  function receiverApprovedStatus(r) {
+    return '<div class="request-accepted-inline">' + UI.statusPill(r.status) +
+      '<span class="request-accepted-time">' + esc(requestCollectionTime(r)) + '</span></div>';
+  }
   function receiverAcceptanceNotice(reqs) {
-    var accepted = all(reqs).filter(function (r) {
-      var st = String(r && r.status || '').toLowerCase();
-      return ['approved', 'ready_for_collection', 'ready'].indexOf(st) >= 0;
-    }).sort(function (a, b) { return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0); });
+    var accepted = all(reqs).filter(receiverAcceptedStatus)
+      .sort(function (a, b) { return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0); });
     if (!accepted.length) return '';
-    var items = accepted.slice(0, 3).map(function (r) {
-      var food = esc((r.donations && r.donations.food_name) || r.food_name || 'your requested food');
-      var when = esc(requestCollectionTime(r));
-      var where = esc((r.donations && (r.donations.pickup_address || r.donations.city)) || r.pickup_address || r.city || '');
-      var qty = (r.approved_quantity != null && r.approved_quantity !== '') ? ('<span class="small muted"> &middot; Approved qty: ' + esc(r.approved_quantity) + '</span>') : '';
-      return '<div class="notice-item" style="padding:10px 0;border-top:1px solid rgba(47,143,107,.18)">' +
-        '<div style="font-weight:700;color:#1f6a52">' + UI.icon('check') + ' Request accepted: ' + food + qty + '</div>' +
-        '<div class="small" style="margin-top:4px;color:#355e52">Your request has been accepted. Please collect the food by <strong>' + when + '</strong>' + (where ? ' at <strong>' + where + '</strong>' : '') + '.</div>' +
-      '</div>';
-    }).join('');
-    var more = accepted.length > 3 ? '<div class="small muted" style="margin-top:6px">+' + (accepted.length - 3) + ' more accepted request(s) shown below.</div>' : '';
-    return '<div class="notice-banner" style="margin:0 0 16px;padding:16px 18px;border:1px solid #bfe3d2;background:#effaf5;border-radius:16px">' +
-      '<div style="font-weight:800;font-size:1rem;color:#1f6a52;margin-bottom:4px">' + UI.icon('bell') + ' Food request accepted</div>' +
-      '<div class="small" style="color:#3f6a5d">Good news — a donor accepted your request. Please collect the food at the scheduled time.</div>' +
-      items + more +
+    var r = accepted[0];
+    var food = esc((r.donations && r.donations.food_name) || r.food_name || 'your requested food');
+    var when = esc(requestCollectionTime(r));
+    var where = esc((r.donations && (r.donations.pickup_address || r.donations.city)) || r.pickup_address || r.city || '');
+    var qty = (r.approved_quantity != null && r.approved_quantity !== '') ? ' &middot; <strong>' + esc(r.approved_quantity) + ' approved</strong>' : '';
+    var more = accepted.length > 1 ? '<span class="acceptance-more">+' + (accepted.length - 1) + ' more accepted request(s)</span>' : '';
+    return '<div class="acceptance-notice" role="status">' +
+      '<span class="acceptance-icon" aria-hidden="true">' + UI.icon('check') + '</span>' +
+      '<div class="acceptance-body">' +
+        '<div class="acceptance-heading"><h3>Food Request Accepted!</h3><span class="badge badge-success acceptance-badge">Approved</span></div>' +
+        '<p class="acceptance-message">Good news! The donor has accepted your food request. Please collect your food at the scheduled time.</p>' +
+        '<div class="acceptance-details">' +
+          '<span class="acceptance-detail">' + food + qty + '</span>' +
+          '<span class="acceptance-detail">Collection: <strong>' + when + '</strong></span>' +
+          (where ? '<span class="acceptance-detail">Location: <strong>' + where + '</strong></span>' : '') +
+          more +
+        '</div>' +
+      '</div>' +
     '</div>';
   }
 
@@ -1161,13 +1169,12 @@ function createDonationForm() {
       var d = all(await ZH.get('/api/requests/my'));
       lastRequests = d;
       var items = approvedOnly ? d.filter(function (r) { return ['approved', 'ready_for_collection', 'collected'].indexOf(r.status) >= 0; }) : d;
-      var notice = receiverAcceptanceNotice(d);
       var cols = requestColumns(false).concat([{ label: 'Action', render: function (r) {
         var out = [];
         if (r.status === 'approved' || r.status === 'ready_for_collection') out.push(action('Confirm collection', 'collect-request', r.id, 'btn-primary'));
         return out.length ? actionsHtml(out) : '<span class="muted small">-</span>';
       } }]);
-      view().innerHTML = notice + panel(approvedOnly ? 'Approved requests' : 'All requests', table(cols, items, approvedOnly ? 'No approved requests yet.' : 'You have not submitted any requests.'), { flush: true });
+      view().innerHTML = panel(approvedOnly ? 'Approved requests' : 'All requests', table(cols, items, approvedOnly ? 'No approved requests yet.' : 'You have not submitted any requests.'), { flush: true });
       bindActions(view());
     } catch (e) { showGlobal(e.message, 'error'); UI.empty(view(), e.message); }
   }
